@@ -13,7 +13,6 @@ import {
   decideProposed,
   phaseOf,
   reviewersOf,
-  subjectMayPick,
   validateOutcome,
   CLAUDE_ID,
   DAY,
@@ -280,12 +279,10 @@ describe("rules", () => {
     expect(phaseOf(bet({ status: "settled" }), now)).toBe("settled");
   });
 
-  it("neutral judges can't bet; subjects can only back themselves", () => {
+  it("neutral judges can't bet; Claude places its own picks; betting closes", () => {
     expect(canTakePosition(bet({ judgeMode: "person", judgeId: "j" }), "j", now).ok).toBe(false);
     expect(canTakePosition(bet(), "claude", now).ok).toBe(false);
     expect(canTakePosition(bet(), "x", now + 2 * DAY).ok).toBe(false);
-    expect(subjectMayPick(bet({ subjectId: "sam" }), "sam", 1).ok).toBe(false);
-    expect(subjectMayPick(bet({ subjectId: "sam" }), "sam", 0).ok).toBe(true);
   });
 
   it("Claude judges public bets; creator can step in if Claude fails", () => {
@@ -406,6 +403,12 @@ describe("rating — what counts toward scores", () => {
     expect(rateBet(base({ forecasts: [f("a", "yes"), f("puppet", "no", 99, true)] })).status).toBe("unrated");
     const r = rateBet(base({ forecasts: [f("a", "yes"), f("b", "no"), f("puppet", "no", 99, true)] }));
     expect(r.status === "partial" && r.unrated).toEqual(["puppet"]);
+  });
+  it("the bet's subject may bet either side, but their pick sits out of scoring", () => {
+    const r = rateBet(base({ forecasts: [f("a", "yes"), f("b", "no"), f("ryan", "no", 90, false)].map((x) => (x.userId === "ryan" ? { ...x, insider: true } : x)) }));
+    expect(r.status === "partial" && r.unrated).toEqual(["ryan"]);
+    // An insider alone with one other person: nobody to compare against.
+    expect(rateBet(base({ forecasts: [f("a", "yes"), { ...f("ryan", "no"), insider: true }] })).status).toBe("unrated");
   });
   it("new-member rule spares a group's founders", () => {
     const g = t0;

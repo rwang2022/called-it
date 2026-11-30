@@ -196,7 +196,7 @@ export default async function BetPage({ params, searchParams }: Props) {
             </div>
           )}
           <div className="order-2 lg:order-none">
-            <Market bet={bet} canPick={canTake} viewerIsSubject={bet.subject?.id === user.id} />
+            <Market bet={bet} canPick={canTake} />
           </div>
           <div className="order-4 empty:hidden lg:order-none">
             <ClaudeCard bet={bet} raw={{ judgeMode: raw.judgeMode, claudeResolve: raw.claudeResolve }} now={now} claudeOn={claudeEnabled()} />
@@ -358,7 +358,7 @@ function Person({ label, user, icon }: { label: string; user: BetVM["creator"]; 
 
 /* ──────────────────────────── Market ──────────────────────────── */
 
-function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM; canPick?: boolean; viewerIsSubject?: boolean }) {
+function Market({ bet, canPick = false }: { bet: BetVM; canPick?: boolean }) {
   if (bet.kind === "challenge") return <ChallengeMarket bet={bet} />;
   const total = bet.options.reduce((a, o) => a + o.count, 0);
   const money_ = bet.stakeMode === "money";
@@ -387,8 +387,7 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
         {bet.options.map((o, i) => {
           const c = optionColor(bet.kind, i);
           const won = bet.status === "settled" && bet.outcome?.type === "option" && bet.outcome.optionId === o.id;
-          // The subject of a yes/no bet can only back themselves, so "No" isn't a tap target for them.
-          const pickable = canPick && !(bet.kind === "binary" && viewerIsSubject && i !== 0);
+          const pickable = canPick;
           const mine = bet.mine?.optionId === o.id;
           return (
             <div
@@ -530,6 +529,11 @@ function PositionRow({ bet, p }: { bet: BetVM; p: PositionVM }) {
             {bet.options[idx]?.label}
           </span>
           <span className="num text-xs text-muted">{p.confidence}% sure</span>
+          {bet.subject?.id === p.user.id && (
+            <span className="chip h-6 px-2 text-[0.7rem] text-gold" title="This bet is about them, so their pick is out in the open and doesn't count toward scores.">
+              It&apos;s about them
+            </span>
+          )}
         </div>
         {p.note && <p className="mt-1 text-[0.92rem] text-soft">“{p.note}”</p>}
       </div>

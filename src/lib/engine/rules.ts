@@ -115,16 +115,9 @@ export function canTakePosition(bet: RuleBet, userId: string, now: number): Chec
   return yes;
 }
 
-/**
- * Subjects of a yes/no bet ("Will Sam do a pull-up?") may only back themselves.
- * Betting on your own failure is an incentive to fail.
- */
-export function subjectMayPick(bet: RuleBet, userId: string, optionIndex: number): Check {
-  if (bet.kind === "binary" && bet.subjectId === userId && optionIndex !== 0) {
-    return no("You can't bet against yourself — that's an incentive to fail.");
-  }
-  return yes;
-}
+// The person a bet is about may back either side ("Yes" isn't always the side
+// they control: "Will Ryan gain weight?"). They're an insider, so their pick is
+// shown to everyone and never counts toward forecasting scores (engine/rating.ts).
 
 export function canPropose(bet: RuleBet, userId: string, now: number, positionCount: number): Check {
   if (!canJudge(bet, userId, now)) return no("Only the judge can call this bet.");

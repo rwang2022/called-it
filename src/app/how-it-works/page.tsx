@@ -62,11 +62,11 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode }[] =
   },
   {
     icon: <Scale className="size-5" />,
-    title: "No sandbagging",
+    title: "Insiders bet in the open",
     body: (
       <>
-        If a bet is about you (&ldquo;Will Sam do a pull-up?&rdquo;), you can only bet on yourself to succeed, and you can&apos;t judge it.
-        Betting against yourself would be an incentive to fail.
+        If a bet is about you (&ldquo;Will Sam do a pull-up?&rdquo;), you can&apos;t judge it. You can bet either side, but your pick is
+        marked for everyone to see and never counts toward your forecasting score, since you can sway the result.
       </>
     ),
   },

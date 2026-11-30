@@ -35,6 +35,8 @@ export type Forecast = {
   confidence: number;
   /** A new member's pick: ignored for scoring entirely. */
   probation?: boolean;
+  /** The person the bet is about: an insider, so ignored for scoring entirely too. */
+  insider?: boolean;
 };
 
 export type RatingInput = {
@@ -61,7 +63,11 @@ const REASONS = {
   short: "Betting was open for less than an hour.",
   judge: "The judge had a stake and nobody on another side confirmed the call, so the judge's side doesn't count. Everyone else had 24 hours to dispute it.",
   newMembers: "New members' picks don't count in their first week.",
+  insider: "The person it's about can bet, but their pick doesn't count: they can sway the result.",
 };
+
+/** Picks left out of scoring altogether: new members and the bet's subject. */
+const sitsOut = (f: Forecast) => Boolean(f.probation || f.insider);
 
 /**
  * Rate a settled bet, pick by pick.
@@ -74,8 +80,9 @@ const REASONS = {
  * still can't award their own side a win nobody agreed to.
  */
 export function rateBet(b: RatingInput, winningOptionId?: string): Rating {
-  const counted = b.forecasts.filter((f) => !f.probation);
+  const counted = b.forecasts.filter((f) => !sitsOut(f));
   const newbies = b.forecasts.filter((f) => f.probation).map((f) => f.userId);
+  const insiders = b.forecasts.filter((f) => f.insider && !f.probation).map((f) => f.userId);
   if (new Set(counted.map((f) => f.userId)).size < 2) return { status: "unrated", reason: newbies.length ? REASONS.soloNew : REASONS.solo };
 
   const stoppedAt = Math.min(b.closesAt, b.proposedAt ?? Infinity);
@@ -92,10 +99,10 @@ export function rateBet(b: RatingInput, winningOptionId?: string): Rating {
     if (!opponentConfirmed) judgeSide = counted.filter((f) => f.optionId === judgePick.optionId).map((f) => f.userId);
   }
 
-  const unrated = [...new Set([...judgeSide, ...newbies])];
+  const unrated = [...new Set([...judgeSide, ...newbies, ...insiders])];
   if (unrated.length === 0) return { status: "rated" };
   if (counted.every((f) => unrated.includes(f.userId))) return { status: "unrated", reason: REASONS.judge };
-  return { status: "partial", reason: judgeSide.length ? REASONS.judge : REASONS.newMembers, unrated };
+  return { status: "partial", reason: judgeSide.length ? REASONS.judge : insiders.length ? REASONS.insider : REASONS.newMembers, unrated };
 }
 
 export const pickRated = (r: Rating, userId: string) =>
@@ -123,11 +130,11 @@ export type ScoredPick = {
  */
 export function scoreBet(b: RatingInput, winningOptionId: string): { rating: Rating; picks: ScoredPick[] } {
   const rating = rateBet(b, winningOptionId);
-  const room = b.forecasts.filter((f) => !f.probation);
+  const room = b.forecasts.filter((f) => !sitsOut(f));
   const briers = new Map(room.map((f) => [f.userId, brier(f.confidence, f.optionId === winningOptionId)]));
   const picks = b.forecasts.map((f): ScoredPick => {
     const mine = brier(f.confidence, f.optionId === winningOptionId);
-    const rated = !f.probation && pickRated(rating, f.userId);
+    const rated = !sitsOut(f) && pickRated(rating, f.userId);
     const others = room.filter((o) => o.userId !== f.userId);
     const edgeFrom: Record<string, number> = {};
     if (rated && others.length) for (const o of others) edgeFrom[o.userId] = (briers.get(o.userId)! - mine) / others.length;
@@ -160,9 +167,9 @@ export function ratingOutlook(b: {
   createdAt: number;
   closesAt: number;
   judgeId: string;
-  forecasts: { userId: string; probation?: boolean }[];
+  forecasts: { userId: string; probation?: boolean; insider?: boolean }[];
 }) {
-  const counted = b.forecasts.filter((f) => !f.probation);
+  const counted = b.forecasts.filter((f) => !f.probation && !f.insider);
   const forecasters = new Set(counted.map((f) => f.userId)).size;
   const openMs = b.closesAt - b.createdAt;
   const openLongEnough = openMs >= MIN_OPEN_MS - FORM_GRACE_MS;

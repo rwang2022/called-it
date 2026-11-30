@@ -358,7 +358,7 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
                   <div>
                     <p className="label">Is it about someone here? <span className="font-normal text-faint">(optional)</span></p>
                     <PeoplePicker people={group.members} value={subjectId} onChange={setSubjectId} allowNone noneLabel="No one" meId={me.id} />
-                    {subjectId && kind === "binary" && <p className="hint mt-2">They can only bet YES on themselves — no sandbagging.</p>}
+                    {subjectId && <p className="hint mt-2">They can bet on it too, either side, but their pick is shown to everyone and doesn&apos;t count toward scores.</p>}
                   </div>
                 )}
 
@@ -552,7 +552,6 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
                           options={optionLabels.map((o, i) => ({ key: i, label: o }))}
                           value={myOption}
                           onChange={(k) => setMyOption(Number(k))}
-                          isBlocked={(i) => kind === "binary" && subjectIsMe && i !== 0}
                         />
                       </div>
                     )}

@@ -45,22 +45,30 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
               const youPay = t.from.id === user.id;
               const youGet = t.to.id === user.id;
               return (
-                <li key={`${t.from.id}-${t.to.id}`} className={`flex flex-wrap items-center gap-3 p-4 ${youPay || youGet ? "bg-white/[0.02]" : ""}`}>
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <li
+                  key={`${t.from.id}-${t.to.id}`}
+                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] ${youPay || youGet ? "bg-white/[0.02]" : ""}`}
+                >
+                  {/* Phones: people and amount on one line, the status or button below. */}
+                  <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
                     <Avatar user={t.from} size="sm" />
                     <span className="truncate text-sm font-medium">{youPay ? "You" : firstName(t.from.name)}</span>
                     <ArrowRight className="size-4 shrink-0 text-faint" />
                     <Avatar user={t.to} size="sm" />
                     <span className="truncate text-sm font-medium">{youGet ? "you" : firstName(t.to.name)}</span>
                   </div>
-                  <span className="num text-lg font-semibold">{money(t.amountCents)}</span>
-                  {youPay &&
-                    (ledger.pending.some((p) => p.fromId === user.id && p.toId === t.to.id) ? (
-                      <span className="chip text-gold">Awaiting their confirmation</span>
-                    ) : (
-                      <SettleButton groupId={groupId} counterpartyId={t.to.id} amountCents={t.amountCents} direction="paid" />
-                    ))}
-                  {youGet && <SettleButton groupId={groupId} counterpartyId={t.from.id} amountCents={t.amountCents} direction="received" />}
+                  <span className="num text-right text-lg font-semibold">{money(t.amountCents)}</span>
+                  {(youPay || youGet) && (
+                    <div className="col-span-2 flex justify-end sm:col-span-1">
+                      {youPay &&
+                        (ledger.pending.some((p) => p.fromId === user.id && p.toId === t.to.id) ? (
+                          <span className="chip text-gold">Awaiting their confirmation</span>
+                        ) : (
+                          <SettleButton groupId={groupId} counterpartyId={t.to.id} amountCents={t.amountCents} direction="paid" />
+                        ))}
+                      {youGet && <SettleButton groupId={groupId} counterpartyId={t.from.id} amountCents={t.amountCents} direction="received" />}
+                    </div>
+                  )}
                 </li>
               );
             })}

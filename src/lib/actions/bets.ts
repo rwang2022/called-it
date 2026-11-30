@@ -17,7 +17,6 @@ import {
   canReview,
   canTakePosition,
   judgeOf,
-  subjectMayPick,
   validateOutcome,
 } from "../engine/rules";
 import { logActivity } from "../data/activity";
@@ -139,9 +138,6 @@ export async function createBet(input: CreateBetInput) {
       if (b.kind !== "challenge") {
         if (b.mine.optionIndex === null || !optionRows[b.mine.optionIndex]) fail("Pick a side.");
         optionId = optionRows[b.mine.optionIndex].id;
-        if (b.kind === "binary" && subjectId === user.id && b.mine.optionIndex !== 0) {
-          fail("You can't bet against yourself.");
-        }
       }
       const amount = !money ? 0 : customStakes ? b.mine.amountCents : stakeCents;
       if (money && (amount < MIN_STAKE || amount > MAX_STAKE)) fail("Stake must be between $1 and $10,000.");
@@ -223,8 +219,6 @@ export async function takePosition(betId: string, input: z.input<typeof TakePosi
       const opts = await db.select().from(betOptions).where(eq(betOptions.betId, betId)).orderBy(betOptions.sortOrder);
       const idx = opts.findIndex((o) => o.id === p.optionId);
       if (idx < 0) fail("Pick a side.");
-      const sub = subjectMayPick(bet, user.id, idx);
-      if (!sub.ok) fail(sub.reason);
       optionId = opts[idx].id;
     } else if (!p.task) {
       fail("Describe what you're committing to.");
