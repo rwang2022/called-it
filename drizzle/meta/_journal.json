@@ -43,6 +43,13 @@
       "when": 1795703023352,
       "tag": "0005_mute_new_bets",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796073382203,
+      "tag": "0006_subject_side",
+      "breakpoints": true
     }
   ]
 }

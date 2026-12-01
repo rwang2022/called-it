@@ -17,6 +17,7 @@ import {
   canReview,
   canTakePosition,
   judgeOf,
+  subjectMayPick,
   validateOutcome,
 } from "../engine/rules";
 import { logActivity } from "../data/activity";
@@ -53,6 +54,8 @@ const CreateBet = z
     stakeCents: z.number().int().min(0).max(MAX_STAKE),
     customStakes: z.boolean(),
     subjectId: z.string().nullable(),
+    /** Which option the subject must back; null = either side (unscored). */
+    subjectSide: z.number().int().min(0).max(7).nullable().default(0),
     closesAt: z.number().int(),
     resolvesAt: z.number().int(),
     judgeMode: z.enum(["creator", "person", "claude"]),
@@ -104,6 +107,7 @@ export async function createBet(input: CreateBetInput) {
 
     const isPublic = b.kind === "challenge" ? false : b.isPublic;
     const subjectId = b.kind === "challenge" ? null : b.subjectId;
+    const subjectSide = subjectId ? b.subjectSide : 0;
 
     // Judging
     if (b.judgeMode === "claude") {
@@ -132,12 +136,16 @@ export async function createBet(input: CreateBetInput) {
     let myPosition: typeof positions.$inferInsert | null = null;
     const betId = newId();
     const optionRows = options.map((label, i) => ({ id: newId(), betId, label, sortOrder: i }));
+    if (subjectSide != null && b.kind !== "challenge" && subjectSide >= optionRows.length) fail("Pick which side they back.");
     if (b.mine) {
       if (b.judgeMode === "person" && judgeId === user.id) fail("Judges can't bet.");
       let optionId: string | null = null;
       if (b.kind !== "challenge") {
         if (b.mine.optionIndex === null || !optionRows[b.mine.optionIndex]) fail("Pick a side.");
         optionId = optionRows[b.mine.optionIndex].id;
+        if (subjectId === user.id && subjectSide != null && b.mine.optionIndex !== subjectSide) {
+          fail("This bet is about you, so you back the side you assigned yourself.");
+        }
       }
       const amount = !money ? 0 : customStakes ? b.mine.amountCents : stakeCents;
       if (money && (amount < MIN_STAKE || amount > MAX_STAKE)) fail("Stake must be between $1 and $10,000.");
@@ -169,6 +177,7 @@ export async function createBet(input: CreateBetInput) {
         customStakes,
         isPublic,
         subjectId,
+        subjectSide,
         challengeOpponentId: b.kind === "challenge" ? b.opponentId : null,
         challengeOpponentTask: b.kind === "challenge" ? (b.opponentTask ?? null) : null,
         closesAt: new Date(b.closesAt),
@@ -219,6 +228,8 @@ export async function takePosition(betId: string, input: z.input<typeof TakePosi
       const opts = await db.select().from(betOptions).where(eq(betOptions.betId, betId)).orderBy(betOptions.sortOrder);
       const idx = opts.findIndex((o) => o.id === p.optionId);
       if (idx < 0) fail("Pick a side.");
+      const sub = subjectMayPick(bet, user.id, idx);
+      if (!sub.ok) fail(sub.reason);
       optionId = opts[idx].id;
     } else if (!p.task) {
       fail("Describe what you're committing to.");
@@ -416,6 +427,31 @@ export async function makeJudgeNeutral(betId: string, to: { mode: "claude" } | {
       if (!member) fail("They're not in this group.");
       await db.update(bets).set({ judgeMode: "person", judgeId, updatedAt: new Date() }).where(and(eq(bets.id, betId), eq(bets.status, "open")));
     }
+    refresh();
+  });
+}
+
+/**
+ * The creator changes which side the subject backs (or lets them pick either,
+ * unscored). Only while betting is open and before the subject has bet, so
+ * nobody's existing pick is ever invalidated.
+ */
+export async function setSubjectSide(betId: string, side: number | null) {
+  return run(async () => {
+    const { bet, user } = await loadBetForMember(betId);
+    if (bet.creatorId !== user.id) fail("Only the creator can change this.");
+    if (bet.status !== "open" || Date.now() >= bet.closesAt.getTime()) fail("Betting has closed.");
+    if (!bet.subjectId || bet.kind === "challenge") fail("This bet isn't about anyone.");
+    const value = z.number().int().min(0).max(7).nullable().parse(side);
+    const opts = await db.select({ id: betOptions.id }).from(betOptions).where(eq(betOptions.betId, betId));
+    if (value !== null && value >= opts.length) fail("Pick one of the bet's options.");
+    const subjectBet = await db
+      .select({ id: positions.id })
+      .from(positions)
+      .where(and(eq(positions.betId, betId), eq(positions.userId, bet.subjectId)))
+      .get();
+    if (subjectBet) fail("They've already made their pick, so this is locked.");
+    await db.update(bets).set({ subjectSide: value, updatedAt: new Date() }).where(eq(bets.id, betId));
     refresh();
   });
 }

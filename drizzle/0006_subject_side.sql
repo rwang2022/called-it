@@ -1,0 +1,1 @@
+ALTER TABLE `bets` ADD `subject_side` integer DEFAULT 0;

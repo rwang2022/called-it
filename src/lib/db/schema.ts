@@ -125,6 +125,12 @@ export const bets = sqliteTable(
     customStakes: integer("custom_stakes", { mode: "boolean" }).notNull().default(false),
     isPublic: integer("is_public", { mode: "boolean" }).notNull().default(false),
     subjectId: text("subject_id").references(() => users.id),
+    /**
+     * Which option the subject has to back (an index into the bet's options),
+     * set by the creator: "Ryan backs No". Null = either side, as an insider
+     * whose pick is shown openly and never scored. Older bets default to Yes.
+     */
+    subjectSide: integer("subject_side").default(0),
     challengeOpponentId: text("challenge_opponent_id").references(() => users.id),
     challengeOpponentTask: text("challenge_opponent_task"),
     closesAt: ts("closes_at").notNull(),

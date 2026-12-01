@@ -18,6 +18,8 @@ export type PositionFormBet = {
   customStakes: boolean;
   options: { id: string; label: string; pool: number; count: number }[];
   subjectIsViewer: boolean;
+  /** Option index the subject must back; null = either side (unscored). */
+  subjectSide: number | null;
   opponentTaskSuggestion: string | null;
   mine: { optionId: string | null; amountCents: number; confidence: number; note: string | null; task: string | null } | null;
 };
@@ -40,7 +42,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
     const onPick = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
       const i = bet.options.findIndex((o) => o.id === id);
-      if (i < 0) return;
+      if (i < 0 || (bet.subjectIsViewer && bet.subjectSide != null && i !== bet.subjectSide)) return;
       setOptionId(id);
       setFlash(true);
       root.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -48,7 +50,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
     };
     window.addEventListener(PICK_EVENT, onPick);
     return () => window.removeEventListener(PICK_EVENT, onPick);
-  }, [bet.options]);
+  }, [bet.options, bet.subjectIsViewer, bet.subjectSide]);
 
   const money_ = bet.stakeMode === "money";
   const amount = !money_ ? 0 : bet.customStakes ? (parseDollars(amountText) ?? 0) : bet.stakeCents;
@@ -124,10 +126,15 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
             options={bet.options.map((o) => ({ key: o.id, label: o.label }))}
             value={optionId}
             onChange={(k) => setOptionId(String(k))}
+            isBlocked={(i) => bet.subjectIsViewer && bet.subjectSide != null && i !== bet.subjectSide}
             disabled={pending}
           />
           {bet.subjectIsViewer && (
-            <p className="hint mt-2">It&apos;s about you, so pick either side, but everyone will see it and it won&apos;t count toward your forecasting score.</p>
+            <p className="hint mt-2">
+              {bet.subjectSide != null
+                ? `It's about you, so you're on ${bet.options[bet.subjectSide]?.label ?? "your side"}. It counts toward your score like any pick.`
+                : "It's about you, so pick either side. Everyone will see it, and it won't count toward your forecasting score."}
+            </p>
           )}
         </div>
       ) : (

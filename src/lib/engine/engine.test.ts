@@ -16,6 +16,7 @@ import {
   validateOutcome,
   CLAUDE_ID,
   DAY,
+  subjectMayPick,
   HOUR,
   type RuleBet,
 } from "./rules";
@@ -279,6 +280,12 @@ describe("rules", () => {
     expect(phaseOf(bet({ status: "settled" }), now)).toBe("settled");
   });
 
+  it("the subject backs the side the creator assigned, or either when allowed", () => {
+    expect(subjectMayPick(bet({ subjectId: "ryan", subjectSide: 1 }), "ryan", 1).ok).toBe(true);
+    expect(subjectMayPick(bet({ subjectId: "ryan", subjectSide: 1 }), "ryan", 0).ok).toBe(false);
+    expect(subjectMayPick(bet({ subjectId: "ryan", subjectSide: null }), "ryan", 0).ok).toBe(true);
+    expect(subjectMayPick(bet({ subjectId: "ryan", subjectSide: 1 }), "oscar", 0).ok).toBe(true);
+  });
   it("neutral judges can't bet; Claude places its own picks; betting closes", () => {
     expect(canTakePosition(bet({ judgeMode: "person", judgeId: "j" }), "j", now).ok).toBe(false);
     expect(canTakePosition(bet(), "claude", now).ok).toBe(false);

@@ -76,6 +76,8 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
   const [description, setDescription] = useState("");
   const [criteria, setCriteria] = useState("");
   const [subjectId, setSubjectId] = useState<string | null>(null);
+  /** Which option the subject must back; null = either side (unscored). */
+  const [subjectSide, setSubjectSide] = useState<number | null>(0);
   const [opponentId, setOpponentId] = useState<string | null>(null);
   const [opponentTask, setOpponentTask] = useState("");
   const [myTask, setMyTask] = useState("");
@@ -102,6 +104,8 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
   const myAmount = stakeMode === "money" ? (customStakes && kind !== "challenge" ? (parseDollars(myAmountText) ?? 0) : stakeCents) : 0;
   const optionLabels = useMemo(() => (kind === "binary" ? ["Yes", "No"] : options.map((o) => o.trim())), [kind, options]);
   const subjectIsMe = subjectId === me.id;
+  // An assigned side past the end of the options (they were edited) falls back to the first.
+  const effectiveSide = subjectSide !== null && subjectSide >= optionLabels.length ? 0 : subjectSide;
   const effectivePublic = kind !== "challenge" && isPublic;
   const claudeJudgeAllowed = effectivePublic && claudeOn;
 
@@ -136,12 +140,13 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
     else p[3] = null;
     if (joinNow || kind === "challenge") {
       if (kind !== "challenge" && myOption === null) p[4] = kind === "binary" ? "Pick Yes or No (or choose Just hosting)." : "Pick an option (or choose Just hosting).";
+      else if (subjectIsMe && kind !== "challenge" && effectiveSide !== null && myOption !== effectiveSide) p[4] = "It's about you: pick the side you assigned yourself.";
       else if (stakeMode === "money" && customStakes && kind !== "challenge" && (myAmount < 100 || myAmount > 1_000_000)) p[4] = "Your stake must be between $1 and $10,000.";
       else if (judgeMode === "person" && judgeId === me.id) p[4] = "Judges can't bet.";
       else p[4] = null;
     } else p[4] = null;
     return p;
-  }, [kind, title, optionLabels, myTask, stakeMode, stakeCents, closesAt, resolvesAt, judgeMode, judgeId, subjectIsMe, subjectId, opponentId, claudeJudgeAllowed, joinNow, myOption, customStakes, myAmount, me.id, now]);
+  }, [kind, title, optionLabels, myTask, stakeMode, stakeCents, closesAt, resolvesAt, judgeMode, judgeId, subjectIsMe, subjectId, opponentId, claudeJudgeAllowed, joinNow, myOption, customStakes, myAmount, me.id, now, effectiveSide]);
 
   const go = (to: number) => {
     setDir(to > step ? 1 : -1);
@@ -163,6 +168,7 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
       stakeCents: stakeMode === "money" ? stakeCents : 0,
       customStakes: kind === "challenge" ? false : customStakes,
       subjectId: kind === "challenge" ? null : subjectId,
+      subjectSide: kind === "challenge" || !subjectId ? 0 : effectiveSide,
       closesAt,
       resolvesAt,
       judgeMode,
@@ -358,7 +364,28 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
                   <div>
                     <p className="label">Is it about someone here? <span className="font-normal text-faint">(optional)</span></p>
                     <PeoplePicker people={group.members} value={subjectId} onChange={setSubjectId} allowNone noneLabel="No one" meId={me.id} />
-                    {subjectId && <p className="hint mt-2">They can bet on it too, either side, but their pick is shown to everyone and doesn&apos;t count toward scores.</p>}
+                    {subjectId && (
+                      <div className="mt-4">
+                        <p className="label">{subjectIsMe ? "Which side do you back?" : `Which side does ${firstName(group.members.find((m) => m.id === subjectId)?.name ?? "they")} back?`}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {[...optionLabels.map((o, i) => ({ key: i as number | null, label: o || `Option ${i + 1}` })), { key: null as number | null, label: "Either side" }].map((o) => (
+                            <button
+                              key={String(o.key)}
+                              type="button"
+                              onClick={() => setSubjectSide(o.key)}
+                              className={`chip h-9 px-3 text-[0.82rem] transition-colors ${effectiveSide === o.key ? "border-iris/60 bg-iris/10 text-fg" : "hover:text-fg"}`}
+                            >
+                              {o.label}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="hint mt-2">
+                          {effectiveSide === null
+                            ? "They can pick either side, out in the open, but it won't count toward their score."
+                            : "That's their commitment: they can only bet that side, and it counts toward their score like any pick."}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -548,6 +575,7 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
                           {kind === "binary" ? "Your side: Yes or No?" : "Your pick"}
                         </FieldLabel>
                         <SidePicker
+                          isBlocked={(i) => subjectIsMe && effectiveSide !== null && i !== effectiveSide}
                           kind={kind!}
                           options={optionLabels.map((o, i) => ({ key: i, label: o }))}
                           value={myOption}

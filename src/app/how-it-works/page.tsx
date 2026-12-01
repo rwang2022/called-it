@@ -62,11 +62,13 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode }[] =
   },
   {
     icon: <Scale className="size-5" />,
-    title: "Insiders bet in the open",
+    title: "Bets about you",
     body: (
       <>
-        If a bet is about you (&ldquo;Will Sam do a pull-up?&rdquo;), you can&apos;t judge it. You can bet either side, but your pick is
-        marked for everyone to see and never counts toward your forecasting score, since you can sway the result.
+        If a bet is about you (&ldquo;Will Sam do a pull-up?&rdquo;), you can&apos;t judge it. Whoever posts it picks which side you back,
+        usually the one you control (&ldquo;Ryan backs No&rdquo; on &ldquo;Will Ryan gain weight?&rdquo;), and that pick counts like any other:
+        it&apos;s your commitment. If they let you pick either side, your pick is marked for everyone and doesn&apos;t count, since you can
+        sway the result. The creator can change your side until you&apos;ve bet.
       </>
     ),
   },

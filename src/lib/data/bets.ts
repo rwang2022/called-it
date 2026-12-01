@@ -68,6 +68,8 @@ export type BetVM = {
   settledAt: number | null;
   creator: MiniUser;
   subject: MiniUser | null;
+  /** Option index the subject must back; null = either side (unscored). */
+  subjectSide: number | null;
   judgeMode: Bet["judgeMode"];
   judge: MiniUser | null;
   challengeOpponent: MiniUser | null;
@@ -180,6 +182,7 @@ export async function hydrateBets(rows: Bet[], viewerId: string, now = Date.now(
       settledAt: b.settledAt?.getTime() ?? null,
       creator: u(b.creatorId)!,
       subject: u(b.subjectId),
+      subjectSide: b.subjectSide ?? null,
       judgeMode: b.judgeMode,
       judge: u(judgeId),
       challengeOpponent: u(b.challengeOpponentId),

@@ -103,7 +103,7 @@ export async function membershipDates(groupIds: string[]): Promise<Joins> {
 
 /** A settled bet's rows in the shape the rating engine takes (see engine/rating.ts). */
 export function ratingInput(
-  b: Pick<Bet, "groupId" | "subjectId" | "createdAt" | "closesAt" | "proposedAt" | "proposedById" | "settledVia" | "proposalVersion">,
+  b: Pick<Bet, "groupId" | "subjectId" | "subjectSide" | "createdAt" | "closesAt" | "proposedAt" | "proposedById" | "settledVia" | "proposalVersion">,
   bp: PositionRow[],
   rs: ReviewRow[],
   joins: Joins,
@@ -120,7 +120,8 @@ export function ratingInput(
       optionId: p.optionId,
       confidence: p.confidence,
       probation: p.userId !== CLAUDE_ID && Boolean(g) && onProbation(g!.joined.get(p.userId), g!.createdAt, p.createdAt.getTime()),
-      insider: p.userId === b.subjectId,
+      // An assigned side is a commitment and scores; "either side" is an insider's pick.
+      insider: p.userId === b.subjectId && b.subjectSide == null,
     })),
     confirmedBy: rs.filter((r) => r.kind === "confirm" && r.proposalVersion === b.proposalVersion).map((r) => r.userId),
   };
@@ -158,7 +159,7 @@ export async function betOutlook(betId: string) {
     forecasts: bp.map((p) => ({
       userId: p.userId,
       probation: p.userId !== CLAUDE_ID && Boolean(g) && onProbation(g!.joined.get(p.userId), g!.createdAt, p.createdAt.getTime()),
-      insider: p.userId === b.subjectId,
+      insider: p.userId === b.subjectId && b.subjectSide == null,
     })),
   });
   const betting = new Set(bp.map((p) => p.userId));

@@ -20,6 +20,7 @@ import { BinaryBar } from "@/components/bet/odds";
 import { optionColor } from "@/components/bet/palette";
 import { PositionForm } from "@/components/bet/position-form";
 import { MarketPick } from "@/components/bet/market-pick";
+import { SubjectSide } from "@/components/bet/subject-side";
 import { CallPanel } from "@/components/bet/call-panel";
 import { ReviewPanel } from "@/components/bet/review-panel";
 import {
@@ -171,6 +172,17 @@ export default async function BetPage({ params, searchParams }: Props) {
             )}
             {bet.subject && <Person label="About" user={bet.subject} icon={<UserRound className="size-3.5" />} />}
           </div>
+          {bet.subject && bet.kind !== "challenge" && (
+            <SubjectSide
+              betId={bet.id}
+              name={bet.subject.id === user.id ? "You" : firstName(bet.subject.name)}
+              options={bet.options.map((o) => o.label)}
+              side={bet.subjectSide}
+              canChange={
+                bet.creator.id === user.id && bet.status === "open" && now < bet.closesAt && !bet.positions.some((p) => p.user.id === bet.subject!.id)
+              }
+            />
+          )}
         </Slip>
         {rating && rating.status !== "rated" && (
           <p className="mt-4 flex max-w-3xl items-start gap-2 text-sm text-muted">
@@ -196,7 +208,7 @@ export default async function BetPage({ params, searchParams }: Props) {
             </div>
           )}
           <div className="order-2 lg:order-none">
-            <Market bet={bet} canPick={canTake} />
+            <Market bet={bet} canPick={canTake} viewerIsSubject={bet.subject?.id === user.id} />
           </div>
           <div className="order-4 empty:hidden lg:order-none">
             <ClaudeCard bet={bet} raw={{ judgeMode: raw.judgeMode, claudeResolve: raw.claudeResolve }} now={now} claudeOn={claudeEnabled()} />
@@ -358,7 +370,7 @@ function Person({ label, user, icon }: { label: string; user: BetVM["creator"]; 
 
 /* ──────────────────────────── Market ──────────────────────────── */
 
-function Market({ bet, canPick = false }: { bet: BetVM; canPick?: boolean }) {
+function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM; canPick?: boolean; viewerIsSubject?: boolean }) {
   if (bet.kind === "challenge") return <ChallengeMarket bet={bet} />;
   const total = bet.options.reduce((a, o) => a + o.count, 0);
   const money_ = bet.stakeMode === "money";
@@ -387,7 +399,8 @@ function Market({ bet, canPick = false }: { bet: BetVM; canPick?: boolean }) {
         {bet.options.map((o, i) => {
           const c = optionColor(bet.kind, i);
           const won = bet.status === "settled" && bet.outcome?.type === "option" && bet.outcome.optionId === o.id;
-          const pickable = canPick;
+          // The subject can only tap the side the creator assigned them (if any).
+          const pickable = canPick && !(viewerIsSubject && bet.subjectSide != null && i !== bet.subjectSide);
           const mine = bet.mine?.optionId === o.id;
           return (
             <div
@@ -530,7 +543,14 @@ function PositionRow({ bet, p }: { bet: BetVM; p: PositionVM }) {
           </span>
           <span className="num text-xs text-muted">{p.confidence}% sure</span>
           {bet.subject?.id === p.user.id && (
-            <span className="chip h-6 px-2 text-[0.7rem] text-gold" title="This bet is about them, so their pick is out in the open and doesn't count toward scores.">
+            <span
+              className="chip h-6 px-2 text-[0.7rem] text-gold"
+              title={
+                bet.subjectSide != null
+                  ? "This bet is about them. They back the side the creator assigned, and it counts like any pick."
+                  : "This bet is about them and they could pick either side, so their pick is out in the open and doesn't count toward scores."
+              }
+            >
               It&apos;s about them
             </span>
           )}
@@ -883,6 +903,7 @@ function ActionPanel({
             customStakes: bet.customStakes,
             options: bet.options.map((o) => ({ id: o.id, label: o.label, pool: o.pool, count: o.count })),
             subjectIsViewer: bet.subject?.id === userId,
+            subjectSide: bet.subjectSide,
             opponentTaskSuggestion: bet.challengeOpponent?.id === userId ? bet.challengeOpponentTask : null,
             mine: bet.mine
               ? { optionId: bet.mine.optionId, amountCents: bet.mine.amountCents, confidence: bet.mine.confidence, note: bet.mine.note, task: bet.mine.task }

@@ -16,6 +16,8 @@ export type RuleBet = {
   judgeMode: JudgeMode;
   judgeId: string | null;
   subjectId: string | null;
+  /** The option index the subject must back; null = either side (unscored). */
+  subjectSide?: number | null;
   status: BetStatus;
   closesAt: Date;
   resolvesAt: Date;
@@ -115,9 +117,18 @@ export function canTakePosition(bet: RuleBet, userId: string, now: number): Chec
   return yes;
 }
 
-// The person a bet is about may back either side ("Yes" isn't always the side
-// they control: "Will Ryan gain weight?"). They're an insider, so their pick is
-// shown to everyone and never counts toward forecasting scores (engine/rating.ts).
+/**
+ * The person a bet is about backs the side the creator assigned ("Ryan backs
+ * No": "Yes" isn't always the side they control), and that pick counts like a
+ * commitment. When the creator allowed either side, any pick is fine, but it's
+ * an insider's, so it's shown openly and never scored (engine/rating.ts).
+ */
+export function subjectMayPick(bet: RuleBet, userId: string, optionIndex: number): Check {
+  if (bet.subjectId === userId && bet.subjectSide != null && optionIndex !== bet.subjectSide) {
+    return no("This bet is about you, and the creator put you on the other side.");
+  }
+  return yes;
+}
 
 export function canPropose(bet: RuleBet, userId: string, now: number, positionCount: number): Check {
   if (!canJudge(bet, userId, now)) return no("Only the judge can call this bet.");
