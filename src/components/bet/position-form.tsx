@@ -109,7 +109,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
     );
 
   const selectedIndex = bet.options.findIndex((o) => o.id === optionId);
-  const fill = bet.kind === "challenge" ? "#8e7dff" : selectedIndex >= 0 ? optionColor(bet.kind, selectedIndex) : "#8e7dff";
+  const fill = bet.kind === "challenge" ? "var(--color-iris)" : selectedIndex >= 0 ? optionColor(bet.kind, selectedIndex) : "var(--color-iris)";
 
   return (
     <div
@@ -176,7 +176,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
             <FieldLabel n={2} done>
               Stake
             </FieldLabel>
-            <div className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-4 py-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-edge/[0.08] bg-edge/[0.02] px-4 py-3">
               <Lock className="size-4 shrink-0 text-muted" />
               <span className="text-sm text-muted">
                 {!money_ ? (
@@ -226,7 +226,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
         <input id="note" className="input" maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Say something you'll regret" />
       </div>
 
-      <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3.5 text-sm">
+      <div className="rounded-2xl border border-edge/[0.07] bg-edge/[0.02] p-3.5 text-sm">
         {!money_ ? (
           <p className="text-muted">Bragging rights only — no money changes hands.</p>
         ) : bet.kind === "challenge" ? (
@@ -246,7 +246,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
             </div>
             {matched !== null && matched < amount && (
               <div className="space-y-1.5">
-                <div className="flex h-2 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>
+                <div className="flex h-2 overflow-hidden rounded-full bg-edge/[0.06]" aria-hidden>
                   <div className="h-full bg-yes" style={{ width: `${(matched / amount) * 100}%` }} />
                   <div className="h-full flex-1 bg-[repeating-linear-gradient(135deg,rgb(255_255_255/.12)_0_6px,transparent_6px_12px)]" />
                 </div>

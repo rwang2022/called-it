@@ -15,13 +15,13 @@ export function LogoMark({ className = "size-8" }: { className?: string }) {
   );
 }
 
-/** Wordmark: "Called it." set in the display serif, with the mark's gold full stop. */
+/** Wordmark: "Called" printed in the condensed display face, "it" said in the serif italic, and the mark's gold full stop. */
 export function Logo({ className = "" }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <LogoMark />
-      <span className="display text-[1.6rem] leading-none tracking-tight">
-        Called <em className="font-display italic">it</em>
+      <span className="display text-[1.7rem] leading-none">
+        Called <span className="voice text-[1.12em] leading-none">it</span>
         <span className="text-gold">.</span>
       </span>
     </span>

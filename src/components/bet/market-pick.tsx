@@ -15,7 +15,7 @@ export function MarketPick({ optionId, label, mine }: { optionId: string; label:
       type="button"
       onClick={() => window.dispatchEvent(new CustomEvent<string>(PICK_EVENT, { detail: optionId }))}
       aria-label={mine ? `${label}, your pick. Change your position` : `Bet ${label}`}
-      className="absolute inset-0 z-10 cursor-pointer rounded-2xl transition-colors hover:bg-white/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/70"
+      className="absolute inset-0 z-10 cursor-pointer rounded-2xl transition-colors hover:bg-edge/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/70"
     />
   );
 }

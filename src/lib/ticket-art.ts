@@ -9,7 +9,7 @@
  * its exact URL, so bump this after changing the preview card and every link
  * shared from then on gets a freshly drawn card.
  */
-export const SHARE_LINK_VERSION = "1";
+export const SHARE_LINK_VERSION = "2";
 
 /** Group hue → rgba(). Generated images can't use oklch, so the slip's colours come from here. */
 export function hueRgba(h: number, s: number, l: number, alpha = 1) {

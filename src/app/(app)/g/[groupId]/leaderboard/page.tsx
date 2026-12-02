@@ -64,23 +64,23 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
     <div>
       {/* Filters: one row above everything they scope */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1">
+        <div className="flex rounded-2xl border border-edge/[0.08] bg-edge/[0.03] p-1">
           {METRICS.map((m) => (
             <Link
               key={m.id}
               href={href({ by: m.id })}
-              className={`rounded-xl px-3 py-1.5 text-sm font-medium transition-colors ${by === m.id ? "bg-white text-ink-950" : "text-muted hover:text-fg"}`}
+              className={`rounded-xl px-3 py-1.5 text-sm font-medium transition-colors ${by === m.id ? "bg-fg text-ink-950" : "text-muted hover:text-fg"}`}
             >
               {m.label}
             </Link>
           ))}
         </div>
-        <div className="flex rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1">
+        <div className="flex rounded-2xl border border-edge/[0.08] bg-edge/[0.03] p-1">
           {RANGES.map((r) => (
             <Link
               key={r.id}
               href={href({ range: r.id })}
-              className={`rounded-xl px-3 py-1.5 text-sm font-medium transition-colors ${range.id === r.id ? "bg-white/15 text-fg" : "text-muted hover:text-fg"}`}
+              className={`rounded-xl px-3 py-1.5 text-sm font-medium transition-colors ${range.id === r.id ? "bg-edge/15 text-fg" : "text-muted hover:text-fg"}`}
             >
               {r.label}
             </Link>
@@ -88,7 +88,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
         </div>
       </div>
       <div className="scrollbar-none -mx-4 mb-6 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-        <Link href={href({ cat: null })} className={`chip h-8 shrink-0 px-3 ${!cat ? "bg-white/15 text-fg" : "hover:text-fg"}`}>
+        <Link href={href({ cat: null })} className={`chip h-8 shrink-0 px-3 ${!cat ? "bg-edge/15 text-fg" : "hover:text-fg"}`}>
           All categories
         </Link>
         {CATEGORIES.map((c) => (
@@ -107,7 +107,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
         <Info className="mt-0.5 size-4 shrink-0" />
         <span>
           {meta.blurb.replace(/\*/g, "")}{" "}
-          <Link href="/how-it-works" className="underline decoration-white/20 underline-offset-2 hover:text-fg">
+          <Link href="/how-it-works" className="underline decoration-edge/20 underline-offset-2 hover:text-fg">
             How scoring works
           </Link>
         </span>
@@ -121,7 +121,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
         <>
           <Podium rows={visible.slice(0, 3)} by={by} />
           <div className="surface mt-6 overflow-hidden">
-            <div className="hidden grid-cols-[2rem_minmax(0,1fr)_5rem_5rem_5.5rem_6.5rem] gap-3 border-b border-white/[0.06] px-5 py-3 text-xs font-medium text-faint sm:grid">
+            <div className="hidden grid-cols-[2rem_minmax(0,1fr)_5rem_5rem_5.5rem_6.5rem] gap-3 border-b border-edge/[0.06] px-5 py-3 text-xs font-medium text-faint sm:grid">
               <span>#</span>
               <span>Player</span>
               <span className="text-right">Record</span>
@@ -129,12 +129,12 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
               <span className="text-right">Net</span>
               <span className="text-right">Trend</span>
             </div>
-            <ol className="divide-y divide-white/[0.05]">
+            <ol className="divide-y divide-edge/[0.05]">
               {visible.map((r, i) => (
                 <li key={r.user.id}>
                   <Link
                     href={`/u/${r.user.id}`}
-                    className={`grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3.5 transition-colors hover:bg-white/[0.03] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_5rem_5.5rem_6.5rem] ${
+                    className={`grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3.5 transition-colors hover:bg-edge/[0.03] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_5rem_5.5rem_6.5rem] ${
                       r.user.id === user.id ? "bg-iris/[0.06]" : ""
                     }`}
                   >
@@ -205,7 +205,7 @@ function Podium({ rows, by }: { rows: LeaderRow[]; by: string }) {
               {rank === 0 && <Crown className="absolute -top-6 left-1/2 size-6 -translate-x-1/2 text-gold drop-shadow-[0_0_12px_rgba(251,191,36,.7)]" />}
               <Avatar user={r.user} size={rank === 0 ? "xl" : "lg"} className="ring-4" />
               <span
-                className="num absolute -bottom-1 -right-1 grid size-7 place-items-center rounded-full text-xs font-bold text-ink-950 ring-4 ring-ink-950"
+                className="num absolute -bottom-1 -right-1 grid size-7 place-items-center rounded-full text-xs font-bold text-night ring-4 ring-ink-950"
                 style={{ background: medal[rank] }}
               >
                 {rank + 1}
@@ -214,7 +214,7 @@ function Podium({ rows, by }: { rows: LeaderRow[]; by: string }) {
             <p className="display max-w-full truncate text-xl">{r.user.isBot ? "Claude" : firstName(r.user.name)}</p>
             <p className="display text-[2rem] leading-none">{headline(r, by)}</p>
             <div
-              className={`mt-3 w-full rounded-t-2xl border border-b-0 border-white/[0.08] ${heights[i]}`}
+              className={`mt-3 w-full rounded-t-2xl border border-b-0 border-edge/[0.08] ${heights[i]}`}
               style={{ background: `linear-gradient(180deg, color-mix(in oklab, ${medal[rank]} 18%, transparent), transparent)` }}
             />
           </Link>
@@ -237,7 +237,7 @@ function BeatTheBot({ rec, members }: { rec: Map<string, { wins: number; losses:
         {rows.map(({ m, r }) => {
           const diff = r.wins - r.losses;
           return (
-            <li key={m.id} className="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2.5">
+            <li key={m.id} className="flex items-center gap-3 rounded-xl bg-edge/[0.03] px-3 py-2.5">
               <Avatar user={m} size="sm" />
               <span className="flex-1 truncate text-sm font-medium">{firstName(m.name)}</span>
               <span className="num text-sm text-soft">
@@ -257,7 +257,7 @@ function JudgesBoard({ rows }: { rows: { user: { id: string; name: string; image
   if (rows.length === 0) return <EmptyState icon={<Gavel className="size-6" />} title="No calls yet">Once judges start calling bets, their track record shows up here.</EmptyState>;
   return (
     <div className="surface overflow-hidden">
-      <ol className="divide-y divide-white/[0.05]">
+      <ol className="divide-y divide-edge/[0.05]">
         {rows.map((r, i) => (
           <li key={r.user.id} className="flex items-center gap-3 px-5 py-4">
             <span className="display w-6 text-xl italic text-faint">{i + 1}</span>

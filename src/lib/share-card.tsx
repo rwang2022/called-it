@@ -7,23 +7,26 @@ import { hueRgba as hue, rosetteSvg, smartQuotes } from "./ticket-art";
 export { ticketNumber } from "./ticket-art";
 
 /**
- * The 1200×630 card chat apps show under a shared link, drawn as a wager slip:
- * the question set in the app's display serif on a ticket, a perforated stub
- * saying where the bet stands, guilloche "security printing" in the group's
- * colour, and the group's light glowing behind it all.
+ * The 1200×630 card chat apps show under a shared link, drawn as the app's
+ * wager slip on the night table: a band of the group's colour across the top,
+ * the question on the slip, and a perforated stub where the state of the bet is
+ * rubber-stamped, with guilloche "security printing" in the group's colour and
+ * lamplight falling on it all.
  *
  * Discord overlays an "ALT" badge on the image's bottom-left corner, so nothing
  * that matters lives there.
  */
 export const CARD_SIZE = { width: 1200, height: 630 };
 
-const INK = "#06070a";
-const FG = "#eef0f5";
-const SOFT = "#c4c9d6";
-const MUTED = "#8b92a5";
-const FAINT = "#5a6175";
-const GOLD = "#fbbf24";
-const LIVE = "#34d399";
+// The app's dark theme (src/app/globals.css).
+const INK = "#0b0e1c";
+const CARD = "#141830";
+const FG = "#f3f0e9";
+const SOFT = "#cdcbc8";
+const MUTED = "#9097b2";
+const FAINT = "#616884";
+const GOLD = "#f6c04a";
+const LIVE = "#3dd68c";
 
 let fonts: ReturnType<typeof loadFonts> | null = null;
 async function loadFonts() {
@@ -41,7 +44,7 @@ async function loadFonts() {
 }
 
 export type CardInput = {
-  /** Small caps line above the headline, e.g. "A bet in The Group Chat". */
+  /** A line above the headline in the group's colour, e.g. "A bet in The Group Chat". */
   eyebrow: string;
   hue: number;
   headline: string;
@@ -49,8 +52,6 @@ export type CardInput = {
   emphasis?: string;
   /** A quiet line under the headline. */
   subline?: string;
-  /** Hang a gold opening quote before the headline (for questions people "call"). */
-  quote?: boolean;
   stub: {
     kicker: string;
     word: string;
@@ -74,6 +75,7 @@ export async function shareCard(c: CardInput) {
   const size = text.length > 110 ? 54 : text.length > 80 ? 62 : text.length > 50 ? 72 : text.length > 28 ? 84 : 96;
   const toneColor = c.stub.tone === "live" ? LIVE : c.stub.tone === "settled" ? GOLD : SOFT;
   const dot = c.stub.tone === "live" ? LIVE : GOLD;
+  const band = hue(c.hue, 0.8, 0.6);
   const perforationX = TICKET.w - STUB_W;
   const rosette = svgDataUri(rosetteSvg(hue(c.hue, 0.75, 0.72)));
 
@@ -87,9 +89,10 @@ export async function shareCard(c: CardInput) {
           position: "relative",
           background: INK,
           backgroundImage: [
-            `radial-gradient(circle at 8% -6%, ${hue(258, 0.9, 0.62, 0.36)} 0%, transparent 44%)`,
-            `radial-gradient(circle at 98% 106%, ${hue(c.hue, 0.85, 0.6, 0.42)} 0%, transparent 50%)`,
-            `radial-gradient(circle at 62% 18%, rgba(92, 203, 255, 0.06) 0%, transparent 38%)`,
+            // Lamplight: a warm pool of gold, a little pen-violet, and the group's own light.
+            `radial-gradient(circle at 96% -8%, rgba(246, 192, 74, 0.2) 0%, transparent 46%)`,
+            `radial-gradient(circle at 4% -10%, rgba(142, 125, 255, 0.24) 0%, transparent 44%)`,
+            `radial-gradient(circle at 98% 108%, ${hue(c.hue, 0.85, 0.6, 0.3)} 0%, transparent 46%)`,
           ].join(", "),
           fontFamily: "Sans",
           color: FG,
@@ -104,24 +107,15 @@ export async function shareCard(c: CardInput) {
             width: TICKET.w,
             height: TICKET.h,
             display: "flex",
-            borderRadius: 30,
-            border: "1.5px solid rgba(255, 255, 255, 0.11)",
-            backgroundImage: "linear-gradient(162deg, rgba(29, 33, 46, 0.95) 0%, rgba(16, 18, 26, 0.96) 52%, rgba(10, 11, 16, 0.97) 100%)",
+            borderRadius: 26,
+            border: "1.5px solid rgba(255, 255, 255, 0.1)",
+            background: CARD,
             boxShadow: "0 40px 90px rgba(0, 0, 0, 0.55)",
             overflow: "hidden",
           }}
         >
-          {/* A sheen along the top edge, like light catching card stock */}
-          <div
-            style={{
-              position: "absolute",
-              left: 0,
-              top: 0,
-              width: TICKET.w,
-              height: 1,
-              backgroundImage: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.22) 30%, rgba(255,255,255,0.06) 70%, transparent 100%)",
-            }}
-          />
+          {/* The group's colour band along the top edge, as on every slip in the app */}
+          <div style={{ position: "absolute", left: 0, top: 0, width: TICKET.w, height: 10, background: band }} />
 
           {/* Main panel */}
           <div style={{ display: "flex", flexDirection: "column", width: perforationX, padding: `50px ${PAD_X - 8}px 54px ${PAD_X}px` }}>
@@ -129,31 +123,14 @@ export async function shareCard(c: CardInput) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={svgDataUri(brandMarkSvg({ rounded: true }))} width={40} height={40} alt="" />
               <div style={{ display: "flex", alignItems: "baseline", fontFamily: "Serif", fontSize: 36, letterSpacing: -0.5 }}>
-                Called&nbsp;<span style={{ fontStyle: "italic" }}>it</span>
+                Called&nbsp;<span style={{ fontStyle: "italic", fontSize: 40 }}>it</span>
                 <span style={{ color: GOLD }}>.</span>
               </div>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", flexGrow: 1 }}>
-              <div style={{ display: "flex", fontSize: 19, letterSpacing: 4.5, textTransform: "uppercase", color: hue(c.hue, 0.8, 0.78) }}>
-                {c.eyebrow}
-              </div>
-              <div style={{ display: "flex", position: "relative", marginTop: 20 }}>
-                {c.quote && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      left: -Math.round(size * 0.52),
-                      top: -Math.round(size * 0.1),
-                      fontFamily: "Serif",
-                      fontSize: Math.round(size * 1.3),
-                      lineHeight: 1,
-                      color: GOLD,
-                    }}
-                  >
-                    “
-                  </div>
-                )}
+              <div style={{ display: "flex", fontSize: 24, color: hue(c.hue, 0.8, 0.76) }}>{c.eyebrow}</div>
+              <div style={{ display: "flex", position: "relative", marginTop: 16 }}>
                 <div style={{ display: "flex", flexWrap: "wrap", fontFamily: "Serif", fontSize: size, lineHeight: 1.08, letterSpacing: -1, color: FG }}>
                   {headline}
                   {c.emphasis && (
@@ -193,23 +170,30 @@ export async function shareCard(c: CardInput) {
               alt=""
               style={{ position: "absolute", left: 92, top: 150, opacity: 0.2 }}
             />
-            <div style={{ display: "flex", fontSize: 17, letterSpacing: 4, color: FAINT }}>№ {c.serial}</div>
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ display: "flex", fontSize: 17, letterSpacing: 4.5, textTransform: "uppercase", color: MUTED }}>{c.stub.kicker}</div>
+            <div style={{ display: "flex", fontSize: 17, letterSpacing: 3, color: FAINT }}>№ {c.serial}</div>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+              <div style={{ display: "flex", fontFamily: "Serif", fontStyle: "italic", fontSize: 32, color: MUTED }}>{c.stub.kicker}</div>
+              {/* Rubber-stamped, like the stub in the app */}
               <div
                 style={{
                   display: "flex",
-                  marginTop: 8,
+                  marginTop: 18,
+                  marginLeft: 4,
+                  padding: "6px 16px 2px",
+                  border: `4px solid ${toneColor}`,
+                  borderRadius: 10,
+                  transform: "rotate(-5deg)",
                   fontFamily: "Serif",
-                  fontStyle: "italic",
-                  fontSize: c.stub.word.length > 8 ? 52 : 68,
+                  fontSize: c.stub.word.length > 8 ? 40 : c.stub.word.length > 5 ? 50 : 60,
+                  letterSpacing: 3,
+                  textTransform: "uppercase",
                   lineHeight: 1.05,
                   color: toneColor,
                 }}
               >
                 {c.stub.word}
               </div>
-              <div style={{ display: "flex", marginTop: 12, fontSize: 23, lineHeight: 1.3, color: SOFT }}>{c.stub.detail}</div>
+              <div style={{ display: "flex", marginTop: 20, fontSize: 23, lineHeight: 1.3, color: SOFT }}>{c.stub.detail}</div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 19, color: MUTED }}>
               <div style={{ width: 11, height: 11, borderRadius: 11, background: dot, boxShadow: `0 0 16px ${dot}` }} />
@@ -229,7 +213,7 @@ export async function shareCard(c: CardInput) {
                 height: NOTCH * 2,
                 borderRadius: NOTCH * 2,
                 background: INK,
-                border: "1.5px solid rgba(255, 255, 255, 0.11)",
+                border: "1.5px solid rgba(255, 255, 255, 0.1)",
               }}
             />
           ))}

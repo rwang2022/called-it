@@ -23,7 +23,7 @@ export default async function MembersPage({ params }: { params: Promise<{ groupI
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <section className="surface overflow-hidden">
-        <ul className="divide-y divide-white/[0.06]">
+        <ul className="divide-y divide-edge/[0.06]">
           {members.map((m) => (
             <li key={m.id} className="flex items-center gap-3 px-5 py-3.5">
               <Link href={`/u/${m.id}`} className="relative shrink-0">
@@ -37,7 +37,7 @@ export default async function MembersPage({ params }: { params: Promise<{ groupI
                   {m.role === "owner" && <Crown className="size-3.5 text-gold" aria-label="Owner" />}
                   {onProbation(m.joinedAt.getTime(), group.createdAt.getTime(), now) && (
                     <span
-                      className="rounded-full bg-iris/15 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-iris"
+                      className="rounded-full bg-iris/15 px-2 py-0.5 text-[0.72rem] font-semibold text-iris"
                       title={`New members' picks start counting toward scores on ${formatDate(m.joinedAt.getTime() + NEW_MEMBER_MS, tz)}.`}
                     >
                       New
@@ -63,7 +63,7 @@ export default async function MembersPage({ params }: { params: Promise<{ groupI
         <section className="surface p-5">
           <h2 className="eyebrow mb-3">Invite friends</h2>
           <p className="mb-4 text-sm text-muted">Anyone with the link can join after signing in. Reset it if it leaks.</p>
-          <div className="mb-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 font-mono text-sm tracking-wider text-soft">
+          <div className="mb-3 rounded-xl border border-edge/[0.08] bg-edge/[0.03] px-3 py-2.5 font-mono text-sm tracking-wider text-soft">
             /join/{group.inviteCode}
           </div>
           <div className="flex gap-2">

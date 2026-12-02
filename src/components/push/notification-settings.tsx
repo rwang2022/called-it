@@ -117,7 +117,7 @@ export function NotificationSettings({ publicKey }: { publicKey: string | null }
     <section className="surface mt-6 p-5 sm:p-6" aria-labelledby="notifications-title">
       <div className="flex items-start gap-4">
         <span
-          className={`grid size-10 shrink-0 place-items-center rounded-xl ${status === "on" ? "bg-iris/15 text-iris" : "bg-white/[0.05] text-muted"}`}
+          className={`grid size-10 shrink-0 place-items-center rounded-xl ${status === "on" ? "bg-iris/15 text-iris" : "bg-edge/[0.05] text-muted"}`}
         >
           {status === "denied" || status === "unsupported" ? <BellOff className="size-5" /> : <Bell className="size-5" />}
         </span>
@@ -186,7 +186,7 @@ const isIOSSafe = () => typeof navigator !== "undefined" && isIOS();
 function Step({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <li className="flex gap-2.5">
-      <span className="num grid size-5 shrink-0 place-items-center rounded-full bg-white/[0.07] text-[11px] font-semibold text-muted">{n}</span>
+      <span className="num grid size-5 shrink-0 place-items-center rounded-full bg-edge/[0.07] text-[11px] font-semibold text-muted">{n}</span>
       <span>{children}</span>
     </li>
   );
@@ -202,7 +202,7 @@ function Switch({ checked, disabled, onChange, label }: { checked: boolean; disa
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors disabled:cursor-wait disabled:opacity-60 ${
-        checked ? "border-transparent bg-iris" : "border-white/10 bg-white/[0.08]"
+        checked ? "border-transparent bg-iris" : "border-edge/10 bg-edge/[0.08]"
       }`}
     >
       <span

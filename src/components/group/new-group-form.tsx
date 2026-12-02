@@ -21,7 +21,7 @@ export function NewGroupForm() {
     >
       <div className="flex items-center gap-4">
         <span
-          className="grid size-16 shrink-0 place-items-center rounded-2xl text-3xl font-bold text-ink-950 transition-all"
+          className="grid size-16 shrink-0 place-items-center rounded-2xl text-3xl font-bold text-night transition-all"
           style={{ background: `linear-gradient(135deg, oklch(0.84 0.13 ${hue}), oklch(0.64 0.17 ${(hue + 40) % 360}))`, boxShadow: `0 14px 36px -12px oklch(0.7 0.17 ${hue})` }}
         >
           {(name.trim()[0] ?? "?").toUpperCase()}

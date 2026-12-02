@@ -31,20 +31,20 @@ export function BinaryBar({ bet, size = "md" }: { bet: BetVM; size?: "md" | "lg"
               className="origin-left animate-grow rounded-l-full"
               style={{
                 width: `${y * 100}%`,
-                background: `linear-gradient(90deg, #059669, ${optionColor("binary", 0)})`,
+                background: optionColor("binary", 0),
                 opacity: win && win !== yes.id ? 0.3 : 1,
               }}
             />
             <div
               className="flex-1 origin-right animate-grow rounded-r-full"
               style={{
-                background: `linear-gradient(90deg, ${optionColor("binary", 1)}, #e11d48)`,
+                background: optionColor("binary", 1),
                 opacity: win && win !== no.id ? 0.3 : 1,
               }}
             />
           </>
         ) : (
-          <div className="flex-1 rounded-full bg-white/[0.07]" />
+          <div className="flex-1 rounded-full bg-edge/[0.07]" />
         )}
       </div>
     </div>
@@ -71,7 +71,7 @@ export function MultiBars({ bet, limit = 3 }: { bet: BetVM; limit?: number }) {
             </span>
             <span className="num shrink-0 text-xs text-muted">{any ? pct(o.share) : "—"}</span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+          <div className="h-1.5 overflow-hidden rounded-full bg-edge/[0.06]">
             <div className="h-full origin-left animate-grow rounded-full" style={{ width: `${any ? Math.max(2, o.share * 100) : 0}%`, background: o.color }} />
           </div>
         </div>

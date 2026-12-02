@@ -17,7 +17,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         stubClassName="px-8 py-7 sm:w-[200px] sm:px-8 sm:py-10"
         stub={<StubText kicker="This page" word="Delayed" detail="back shortly" color="var(--color-gold)" serial={error.digest} split="sm" />}
       >
-        <p className="eyebrow" style={{ color: "oklch(0.82 0.1 268)" }}>
+        <p className="eyebrow" style={{ color: "oklch(var(--hue-text) 268)" }}>
           Error
         </p>
         <h1 className="display mt-4 text-[2.4rem] leading-[1.04] sm:text-[2.9rem]">

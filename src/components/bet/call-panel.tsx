@@ -63,7 +63,7 @@ export function CallPanel(p: CallPanelProps) {
                 key={o.id}
                 type="button"
                 onClick={() => setChoice(o.id)}
-                className={`flex h-12 items-center justify-between rounded-xl border px-4 font-semibold transition-all ${on ? "" : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"}`}
+                className={`flex h-12 items-center justify-between rounded-xl border px-4 font-semibold transition-all ${on ? "" : "border-edge/10 bg-edge/[0.03] hover:bg-edge/[0.06]"}`}
                 style={on ? { borderColor: c, color: c, background: `color-mix(in oklab, ${c} 14%, transparent)` } : undefined}
               >
                 {o.label} {on && <Check className="size-4" strokeWidth={3} />}
@@ -74,7 +74,7 @@ export function CallPanel(p: CallPanelProps) {
       ) : (
         <div className="space-y-2">
           {p.participants.map((x) => (
-            <div key={x.positionId} className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+            <div key={x.positionId} className="flex items-center gap-3 rounded-xl border border-edge/[0.08] bg-edge/[0.02] p-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">{x.name}</p>
                 <p className="truncate text-xs text-muted">{x.task}</p>
@@ -90,7 +90,7 @@ export function CallPanel(p: CallPanelProps) {
                       setResults((s) => ({ ...s, [x.positionId]: r }));
                     }}
                     className={`grid size-10 place-items-center rounded-xl border transition-all ${
-                      on ? (r === "pass" ? "border-yes bg-yes/15 text-yes" : "border-no bg-no/15 text-no") : "border-white/10 text-faint hover:text-fg"
+                      on ? (r === "pass" ? "border-yes bg-yes/15 text-yes" : "border-no bg-no/15 text-no") : "border-edge/10 text-faint hover:text-fg"
                     }`}
                     aria-label={`${x.name} ${r === "pass" ? "did it" : "failed"}`}
                   >
@@ -107,7 +107,7 @@ export function CallPanel(p: CallPanelProps) {
         type="button"
         onClick={() => setChoice("void")}
         className={`flex h-11 w-full items-center justify-center gap-2 rounded-xl border text-sm font-medium transition-colors ${
-          choice === "void" ? "border-white/30 bg-white/10 text-fg" : "border-dashed border-white/10 text-muted hover:text-fg"
+          choice === "void" ? "border-edge/30 bg-edge/10 text-fg" : "border-dashed border-edge/10 text-muted hover:text-fg"
         }`}
       >
         <Ban className="size-4" /> Void it — refund everyone

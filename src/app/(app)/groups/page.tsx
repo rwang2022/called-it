@@ -38,7 +38,7 @@ export default async function GroupsPage() {
         {mine.map((g, i) => (
           <Link key={g.id} href={`/g/${g.id}`} className="surface surface-hover flex animate-rise items-center gap-4 p-4" style={{ animationDelay: `${i * 50}ms` }}>
             <span
-              className="grid size-12 shrink-0 place-items-center rounded-2xl text-xl font-bold text-ink-950"
+              className="grid size-12 shrink-0 place-items-center rounded-2xl text-xl font-bold text-night"
               style={{ background: `linear-gradient(135deg, oklch(0.84 0.13 ${g.hue}), oklch(0.64 0.17 ${(g.hue + 40) % 360}))` }}
             >
               {g.name.slice(0, 1).toUpperCase()}
@@ -52,7 +52,7 @@ export default async function GroupsPage() {
             <ChevronRight className="size-5 text-faint" />
           </Link>
         ))}
-        <Link href="/groups/new" className="flex h-16 items-center justify-center gap-2 rounded-[20px] border border-dashed border-white/15 text-muted transition-colors hover:border-white/30 hover:text-fg">
+        <Link href="/groups/new" className="flex h-16 items-center justify-center gap-2 rounded-[20px] border border-dashed border-edge/15 text-muted transition-colors hover:border-edge/30 hover:text-fg">
           <Plus className="size-4" /> New group
         </Link>
       </div>

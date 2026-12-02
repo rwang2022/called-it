@@ -70,7 +70,7 @@ export default async function JoinPage({ params }: Props) {
           >
             <div className="flex items-center gap-3">
               <GroupMonogram name={group.name} hue={group.hue} className="size-9 rounded-xl text-[1.35rem]" />
-              <p className="eyebrow" style={{ color: `oklch(0.82 0.1 ${group.hue})` }}>
+              <p className="eyebrow" style={{ color: `oklch(var(--hue-text) ${group.hue})` }}>
                 You&apos;re invited
               </p>
             </div>

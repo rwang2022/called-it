@@ -77,7 +77,7 @@ export default async function Home() {
     <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0">
         <header className="mb-8 animate-rise">
-          <p className="eyebrow mb-2">{greeting(tz)}</p>
+          <p className="voice mb-1 text-[1.6rem] text-muted">{greeting(tz)}</p>
           <h1 className="display text-[2.9rem] leading-none sm:text-[3.6rem]">
             {firstName(user.name)}
             <span className="text-gold">.</span>

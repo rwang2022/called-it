@@ -124,11 +124,11 @@ export default function HowItWorks() {
       </p>
 
       {/* A printed rule card: numbered, ruled, no boxes */}
-      <ol className="mt-14 border-t border-white/10">
+      <ol className="mt-14 border-t border-edge/10">
         {RULES.map((r, i) => (
           <li
             key={r.title}
-            className="grid animate-rise gap-x-8 gap-y-3 border-b border-white/[0.08] py-8 sm:grid-cols-[6.5rem_minmax(0,1fr)]"
+            className="grid animate-rise gap-x-8 gap-y-3 border-b border-edge/[0.08] py-8 sm:grid-cols-[6.5rem_minmax(0,1fr)]"
             style={{ animationDelay: `${i * 50}ms` }}
           >
             <div className="flex items-center gap-3 pt-1.5 sm:flex-col sm:items-start sm:gap-4">

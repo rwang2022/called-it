@@ -24,7 +24,8 @@ const ICONS: Record<Category["icon"], LucideIcon> = {
   sparkles: Sparkles,
 };
 
-export const categoryColor = (id: string, l = 0.78, c = 0.13) => `oklch(${l} ${c} ${categoryOf(id).hue})`;
+/** A category's ink, readable on either theme's surfaces. */
+export const categoryColor = (id: string) => `oklch(var(--hue-text) ${categoryOf(id).hue})`;
 
 export function CategoryIcon({ id, className = "size-4" }: { id: string; className?: string }) {
   const Icon = ICONS[categoryOf(id).icon];
@@ -39,7 +40,7 @@ export function CategoryChip({ id }: { id: string }) {
       style={{
         background: `oklch(0.78 0.13 ${c.hue} / 0.1)`,
         borderColor: `oklch(0.78 0.13 ${c.hue} / 0.22)`,
-        color: `oklch(0.86 0.09 ${c.hue})`,
+        color: `oklch(var(--hue-text) ${c.hue})`,
       }}
     >
       <CategoryIcon id={id} className="size-3.5" />

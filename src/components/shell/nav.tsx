@@ -18,7 +18,7 @@ function useActive() {
 function Badge({ n }: { n: number }) {
   if (n <= 0) return null;
   return (
-    <span className="num grid h-[18px] min-w-[18px] place-items-center rounded-full bg-no px-1 text-[10px] font-bold text-white shadow-[0_0_12px_rgba(251,113,133,.6)]">
+    <span className="num grid h-[18px] min-w-[18px] place-items-center rounded-full bg-no px-1 text-[10px] font-bold text-white">
       {n > 9 ? "9+" : n}
     </span>
   );
@@ -30,7 +30,7 @@ export function Sidebar({ user, groups, inbox }: { user: AvatarUser; groups: Nav
     <Link
       href={href}
       className={`flex h-10 items-center gap-3 rounded-xl px-3 text-[0.93rem] font-medium transition-colors ${
-        active(href) ? "bg-white/[0.08] text-fg" : "text-muted hover:bg-white/[0.04] hover:text-fg"
+        active(href) ? "bg-edge/[0.08] text-fg" : "text-muted hover:bg-edge/[0.04] hover:text-fg"
       }`}
     >
       <Icon className="size-[18px]" />
@@ -39,7 +39,7 @@ export function Sidebar({ user, groups, inbox }: { user: AvatarUser; groups: Nav
     </Link>
   );
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col border-r border-white/[0.06] bg-ink-950/40 px-4 py-6 backdrop-blur-xl lg:flex">
+    <aside className="sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col border-r border-edge/10 bg-ink-900 px-4 py-6 lg:flex">
       <Link href="/home" className="mb-8 px-2">
         <Logo />
       </Link>
@@ -63,7 +63,7 @@ export function Sidebar({ user, groups, inbox }: { user: AvatarUser; groups: Nav
             key={g.id}
             href={`/g/${g.id}`}
             className={`flex h-10 items-center gap-3 rounded-xl px-3 text-[0.93rem] transition-colors ${
-              active(`/g/${g.id}`) ? "bg-white/[0.08] text-fg" : "text-muted hover:bg-white/[0.04] hover:text-fg"
+              active(`/g/${g.id}`) ? "bg-edge/[0.08] text-fg" : "text-muted hover:bg-edge/[0.04] hover:text-fg"
             }`}
           >
             <GroupMonogram name={g.name} hue={g.hue} className="size-6 rounded-lg text-[0.95rem]" />
@@ -75,7 +75,7 @@ export function Sidebar({ user, groups, inbox }: { user: AvatarUser; groups: Nav
       <Link href="/how-it-works" className="mb-2 mt-4 px-3 text-xs text-faint transition-colors hover:text-muted">
         How it works · house rules
       </Link>
-      <div className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-2.5">
+      <div className="flex items-center gap-3 rounded-2xl border border-edge/[0.06] bg-edge/[0.03] p-2.5">
         <Avatar user={user} size="md" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{user.name}</p>
@@ -84,7 +84,7 @@ export function Sidebar({ user, groups, inbox }: { user: AvatarUser; groups: Nav
           </Link>
         </div>
         <form action={signOut}>
-          <button className="grid size-9 place-items-center rounded-xl text-faint transition-colors hover:bg-white/5 hover:text-fg" aria-label="Sign out" title="Sign out">
+          <button className="grid size-9 place-items-center rounded-xl text-faint transition-colors hover:bg-edge/5 hover:text-fg" aria-label="Sign out" title="Sign out">
             <LogOut className="size-4" />
           </button>
         </form>
@@ -98,10 +98,11 @@ export function BottomNav({ userId, inbox }: { userId: string; inbox: number }) 
   const tab = (href: string, label: string, Icon: typeof House, badge = 0) => (
     <Link
       href={href}
-      className={`relative flex flex-1 flex-col items-center justify-center gap-1 pt-2 text-[10.5px] font-semibold transition-colors ${
-        active(href) ? "text-fg" : "text-faint"
+      className={`relative flex flex-1 flex-col items-center justify-center gap-1 pt-2 text-[11px] font-semibold transition-colors ${
+        active(href) ? "text-fg" : "text-muted"
       }`}
     >
+      {active(href) && <span aria-hidden className="absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-iris" />}
       <span className="relative">
         <Icon className="size-[22px]" strokeWidth={active(href) ? 2.4 : 2} />
         {badge > 0 && (
@@ -115,7 +116,7 @@ export function BottomNav({ userId, inbox }: { userId: string; inbox: number }) 
   );
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-white/[0.07] bg-ink-950/80 backdrop-blur-2xl lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-edge/10 bg-ink-900/92 backdrop-blur-xl lg:hidden"
       style={{ paddingBottom: "var(--safe-bottom)" }}
     >
       <div className="mx-auto flex h-[62px] max-w-lg items-stretch px-2">
@@ -125,7 +126,7 @@ export function BottomNav({ userId, inbox }: { userId: string; inbox: number }) 
           <Link
             href="/bets/new"
             aria-label="New bet"
-            className="grid size-12 -translate-y-3 place-items-center rounded-2xl bg-gradient-to-b from-[#b3a8ff] to-iris text-ink-950 shadow-[0_10px_30px_-6px_rgba(142,125,255,.8)] ring-4 ring-ink-950 transition-transform active:scale-95"
+            className="grid size-[52px] -translate-y-3.5 place-items-center rounded-full bg-iris text-on-accent shadow-[inset_0_-3px_0_rgb(0_0_0/.2)] ring-[5px] ring-ink-900 transition-transform active:scale-95"
           >
             <Plus className="size-6" strokeWidth={2.8} />
           </Link>
@@ -139,7 +140,7 @@ export function BottomNav({ userId, inbox }: { userId: string; inbox: number }) 
 
 export function MobileHeader() {
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/[0.05] bg-ink-950/70 px-4 backdrop-blur-2xl lg:hidden" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+    <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-edge/10 bg-ink-950/90 px-4 backdrop-blur-xl lg:hidden" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <Link href="/home">
         <Logo />
       </Link>

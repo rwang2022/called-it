@@ -22,13 +22,11 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0">
-        <section className="surface relative overflow-hidden p-6">
-          <div
-            className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full blur-3xl"
-            style={{ background: mine > 0 ? "rgb(52 211 153 / .14)" : mine < 0 ? "rgb(251 113 133 / .14)" : "rgb(142 125 255 / .12)" }}
-          />
+        <section className="surface relative overflow-hidden p-6 pt-7">
+          {/* Your side of the tab: a band in the colour of where you stand */}
+          <span aria-hidden className={`absolute inset-x-0 top-0 h-1.5 ${mine > 0 ? "bg-yes" : mine < 0 ? "bg-no" : "bg-iris"}`} />
           <p className="eyebrow relative">Your balance</p>
-          <p className={`display relative mt-2 text-[3.6rem] leading-none ${mine > 0 ? "text-yes" : mine < 0 ? "text-no" : ""}`}>
+          <p className={`display num relative mt-2 text-[4rem] leading-none sm:text-[4.6rem] ${mine > 0 ? "text-yes" : mine < 0 ? "text-no" : ""}`}>
             {mine === 0 ? "All square" : signedMoney(mine)}
           </p>
           <p className="relative mt-1 text-sm text-muted">{mine > 0 ? "The group owes you." : mine < 0 ? "You owe the group." : "Nobody owes you, and you owe nobody."}</p>
@@ -40,14 +38,14 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
             <PartyPopper className="size-5 text-iris" /> Everyone is square. Go make some bets.
           </div>
         ) : (
-          <ul className="surface divide-y divide-white/[0.06] overflow-hidden">
+          <ul className="surface divide-y divide-edge/10 overflow-hidden">
             {[...myTransfers, ...otherTransfers].map((t) => {
               const youPay = t.from.id === user.id;
               const youGet = t.to.id === user.id;
               return (
                 <li
                   key={`${t.from.id}-${t.to.id}`}
-                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] ${youPay || youGet ? "bg-white/[0.02]" : ""}`}
+                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] ${youPay || youGet ? "bg-iris/[0.05]" : ""}`}
                 >
                   {/* Phones: people and amount on one line, the status or button below. */}
                   <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
@@ -57,7 +55,7 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
                     <Avatar user={t.to} size="sm" />
                     <span className="truncate text-sm font-medium">{youGet ? "you" : firstName(t.to.name)}</span>
                   </div>
-                  <span className="num text-right text-lg font-semibold">{money(t.amountCents)}</span>
+                  <span className="display num text-right text-[1.6rem] leading-none">{money(t.amountCents)}</span>
                   {(youPay || youGet) && (
                     <div className="col-span-2 flex justify-end sm:col-span-1">
                       {youPay &&
@@ -78,7 +76,7 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
         {ledger.pending.length > 0 && (
           <>
             <SectionHeader title="Awaiting confirmation" count={ledger.pending.length} />
-            <ul className="surface divide-y divide-white/[0.06] overflow-hidden">
+            <ul className="surface divide-y divide-edge/10 overflow-hidden">
               {ledger.pending.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-3 p-4">
                   <HandCoins className="size-5 shrink-0 text-gold" />
@@ -119,7 +117,7 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
                 </li>
               ) : (
                 <li key={`b-${h.id}`}>
-                  <Link href={`/bets/${h.id}`} className="flex items-start gap-3 rounded-xl px-1 py-2 text-sm transition-colors hover:bg-white/[0.03]">
+                  <Link href={`/bets/${h.id}`} className="flex items-start gap-3 rounded-xl px-1 py-2 text-sm transition-colors hover:bg-edge/[0.03]">
                     <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-iris/10 text-iris">$</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{h.title}</span>
@@ -142,7 +140,7 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
 
       <aside className="space-y-6">
         <section className="surface p-5">
-          <h2 className="eyebrow mb-4">Balances</h2>
+          <h2 className="mb-4 text-lg font-semibold">Balances</h2>
           {ledger.balances.length === 0 ? (
             <p className="text-sm text-faint">Nothing yet.</p>
           ) : (
@@ -156,7 +154,7 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
                       <div className="flex flex-1 justify-end">
                         {b.cents < 0 && <div className="h-full rounded-l-[3px] bg-no" style={{ width: `${(Math.abs(b.cents) / maxAbs) * 100}%` }} />}
                       </div>
-                      <div className="w-px bg-white/20" />
+                      <div className="w-px bg-edge/20" />
                       <div className="flex-1">
                         {b.cents > 0 && <div className="h-full rounded-r-[3px] bg-yes" style={{ width: `${(b.cents / maxAbs) * 100}%` }} />}
                       </div>
@@ -169,7 +167,7 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
           )}
         </section>
         <section className="surface p-5">
-          <h2 className="eyebrow mb-4">Record a payment</h2>
+          <h2 className="mb-4 text-lg font-semibold">Record a payment</h2>
           <RecordPaymentForm groupId={groupId} people={members.filter((m) => m.id !== user.id && !m.isBot).map((m) => ({ id: m.id, name: m.name }))} />
           <p className="hint mt-3">Payments you send need the receiver&apos;s confirmation before they hit the books. {`Called It never moves money itself.`}</p>
         </section>

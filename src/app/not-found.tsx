@@ -16,7 +16,7 @@ export default function NotFound() {
         stubClassName="px-8 py-7 sm:w-[200px] sm:px-8 sm:py-10"
         stub={<StubText kicker="This page" word="Void" detail="no such ticket" color="var(--color-no)" serial="404" split="sm" />}
       >
-        <p className="eyebrow" style={{ color: "oklch(0.82 0.1 268)" }}>
+        <p className="eyebrow" style={{ color: "oklch(var(--hue-text) 268)" }}>
           Error 404
         </p>
         <h1 className="display mt-4 text-[2.4rem] leading-[1.04] sm:text-[2.9rem]">

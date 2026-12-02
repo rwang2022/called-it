@@ -16,25 +16,21 @@ export function GroupTabs({ groupId, hue }: { groupId: string; hue?: number }) {
     { href: `${base}/members`, label: "Members" },
   ];
   return (
-    <nav className="scrollbar-none -mx-4 mb-7 flex gap-1 overflow-x-auto border-b border-white/[0.07] px-4 sm:mx-0 sm:px-0">
+    <nav className="scrollbar-none -mx-4 mb-7 flex gap-1 overflow-x-auto border-b border-edge/[0.12] px-4 sm:mx-0 sm:px-0">
       {tabs.map((t) => {
         const on = t.href === base ? path === base : path.startsWith(t.href);
         return (
           <Link
             key={t.href}
             href={t.href}
-            className={`relative shrink-0 px-3.5 pb-3 pt-1 text-[0.93rem] font-medium transition-colors ${on ? "text-fg" : "text-muted hover:text-fg"}`}
+            className={`relative shrink-0 px-3.5 pb-3 pt-1 text-[0.95rem] transition-colors ${on ? "font-semibold text-fg" : "font-medium text-muted hover:text-fg"}`}
           >
             {t.label}
             {on && (
               <span
-                className="absolute inset-x-2 -bottom-px h-0.5 rounded-full"
+                className="absolute inset-x-2 -bottom-px h-[3px] rounded-t-full"
                 style={{
-                  background:
-                    hue === undefined
-                      ? "linear-gradient(90deg, var(--color-iris), var(--color-sky))"
-                      : `linear-gradient(90deg, oklch(0.82 0.13 ${hue}), oklch(0.72 0.15 ${(hue + 40) % 360}))`,
-                  boxShadow: hue === undefined ? undefined : `0 0 12px oklch(0.75 0.15 ${hue} / 0.6)`,
+                  background: hue === undefined ? "var(--color-iris)" : `oklch(var(--hue-band) ${hue})`,
                 }}
               />
             )}

@@ -33,7 +33,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           </p>
         }
       >
-        <p className="eyebrow mb-3 text-center" style={{ color: "oklch(0.82 0.1 268)" }}>
+        <p className="eyebrow mb-3 text-center" style={{ color: "oklch(var(--hue-text) 268)" }}>
           Admit one
         </p>
         <h1 className="display mb-7 text-center text-[2.6rem] leading-none">
@@ -53,9 +53,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
               <GoogleG /> Continue with Google
             </a>
             <div className="my-6 flex items-center gap-3 text-xs text-faint">
-              <span className="h-px flex-1 bg-white/10" />
+              <span className="h-px flex-1 bg-edge/10" />
               or use a username
-              <span className="h-px flex-1 bg-white/10" />
+              <span className="h-px flex-1 bg-edge/10" />
             </div>
           </>
         )}

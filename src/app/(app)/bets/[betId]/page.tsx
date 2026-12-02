@@ -20,6 +20,7 @@ import { BinaryBar } from "@/components/bet/odds";
 import { optionColor } from "@/components/bet/palette";
 import { PositionForm } from "@/components/bet/position-form";
 import { MarketPick } from "@/components/bet/market-pick";
+import { BetBar } from "@/components/bet/bet-bar";
 import { SubjectSide } from "@/components/bet/subject-side";
 import { CallPanel } from "@/components/bet/call-panel";
 import { ReviewPanel } from "@/components/bet/review-panel";
@@ -33,7 +34,7 @@ import {
   WinConfetti,
 } from "@/components/bet/small-actions";
 import { requestNow } from "@/lib/now";
-import { HueGlow, Slip } from "@/components/ui/slip";
+import { HueGlow, Slip, Stamp } from "@/components/ui/slip";
 import { smartQuotes, ticketNumber } from "@/lib/ticket-art";
 
 export const maxDuration = 300;
@@ -111,11 +112,11 @@ export default async function BetPage({ params, searchParams }: Props) {
         <Link href={`/g/${bet.groupId}`} className="flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-fg">
           <ArrowLeft className="size-4" /> {bet.group.name}
         </Link>
-        <ShareButton title={bet.title} />
+        <ShareButton title={bet.title} brag={d.settlements.some((x) => x.userId === user.id && x.result === "win")} />
       </div>
 
       {isNew && (
-        <div className="surface mb-6 flex animate-rise items-center gap-3 border-iris/30 bg-iris/10 p-4 text-sm">
+        <div className="surface mb-6 flex animate-rise items-center gap-3 !border-iris/40 !bg-iris/[0.07] p-4 text-sm">
           <Sparkles className="size-5 shrink-0 text-iris" />
           <p>
             Bet posted. Share the link in your group chat — only members of <b>{bet.group.name}</b> can see it.
@@ -152,18 +153,13 @@ export default async function BetPage({ params, searchParams }: Props) {
           split="md"
           bodyClassName="px-6 pb-7 pt-7 sm:px-10 sm:pb-9 sm:pt-9"
           stubClassName="px-6 py-6 sm:px-10 md:w-[232px] md:px-8 md:py-9"
-          stub={<BetStub bet={bet} now={now} />}
+          stub={<BetStub bet={bet} now={now} mine={d.settlements.find((x) => x.userId === user.id)} />}
         >
-          <p className="eyebrow" style={{ color: `oklch(0.82 0.1 ${bet.group.hue})` }}>
+          <p className="eyebrow" style={{ color: `oklch(var(--hue-text) ${bet.group.hue})` }}>
             {bet.kind === "challenge" ? "A challenge" : bet.kind === "multi" ? "Multiple choice" : "Yes or no"}
             {bet.isPublic && " · Public event"}
           </p>
-          <h1 className="display relative mt-3 text-[2.3rem] leading-[1.05] sm:text-[3.2rem]">
-            <span aria-hidden className="hang-quote">
-              “
-            </span>
-            {smartQuotes(bet.title)}
-          </h1>
+          <h1 className="display mt-2.5 text-[2.6rem] leading-[0.96] sm:text-[3.7rem]">{smartQuotes(bet.title)}</h1>
           {bet.description && <p className="mt-4 max-w-3xl whitespace-pre-line text-[1.02rem] leading-relaxed text-soft">{bet.description}</p>}
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
             <Person label="Posted by" user={bet.creator} />
@@ -252,6 +248,16 @@ export default async function BetPage({ params, searchParams }: Props) {
           )}
         </aside>
       </div>
+      {canTake && !bet.mine && (
+        <BetBar
+          cta={bet.kind === "challenge" ? "Accept the challenge" : bet.kind === "binary" ? "Bet" : "Get in on it"}
+          options={
+            bet.kind === "challenge" || bet.subject?.id === user.id || bet.options.length > 3
+              ? []
+              : bet.options.map((o, i) => ({ id: o.id, label: o.label, color: optionColor(bet.kind, i) }))
+          }
+        />
+      )}
     </article>
   );
 }
@@ -260,7 +266,9 @@ export default async function BetPage({ params, searchParams }: Props) {
  * The slip's stub: where the bet stands, in the shared card's words, with live
  * countdowns for members, the stake, and a ticket number (a hash, not the id).
  */
-function BetStub({ bet, now }: { bet: BetVM; now: number }) {
+type MySettlement = { netCents: number; result: string };
+
+function BetStub({ bet, now, mine }: { bet: BetVM; now: number; mine?: MySettlement }) {
   const cd = (to: number | null) => <Countdown to={to ?? now} serverNow={now} className="font-medium text-fg" />;
   const s =
     bet.phase === "open"
@@ -278,9 +286,35 @@ function BetStub({ bet, now }: { bet: BetVM; now: number }) {
                     kicker: "The result",
                     word: "Settled",
                     color: "var(--color-gold)",
-                    detail: bet.outcome ? <>{outcomeLabel(bet, bet.outcome)}</> : <>the call stands</>,
+                    detail: bet.outcome ? (
+                      bet.outcome.type === "option" ? (
+                        <>
+                          <b className="font-semibold text-fg">{outcomeLabel(bet, bet.outcome)}</b> won
+                        </>
+                      ) : (
+                        <>{outcomeLabel(bet, bet.outcome)}</>
+                      )
+                    ) : (
+                      <>the call stands</>
+                    ),
                   }
                 : { kicker: "Betting", word: "Called off", color: "var(--color-faint)", detail: <>no bet</> };
+  // Once it settles, the stub is your own receipt: your result stamped on it, the bet's result underneath.
+  if (bet.phase === "settled" && mine) {
+    const won = mine.result === "win";
+    const lost = mine.result === "loss";
+    s.kicker = "Your result";
+    s.word = won ? "Won" : lost ? "Lost" : "Push";
+    s.color = won ? "var(--color-yes)" : lost ? "var(--color-no)" : "var(--color-soft)";
+    if (bet.stakeMode === "money" && mine.netCents !== 0) {
+      const what = s.detail;
+      s.detail = (
+        <>
+          <span className={`num font-semibold ${won ? "text-yes" : "text-no"}`}>{signedMoney(mine.netCents)}</span>, {what}
+        </>
+      );
+    }
+  }
   const stake =
     bet.stakeMode === "money"
       ? bet.kind === "challenge"
@@ -289,22 +323,22 @@ function BetStub({ bet, now }: { bet: BetVM; now: number }) {
           ? "Pick your stake"
           : `${money(bet.stakeCents)} each`
       : "Bragging rights";
-  const serial = <p className="num shrink-0 text-xs tracking-[0.18em] text-faint">№ {ticketNumber(bet.id)}</p>;
+  const serial = <p className="num shrink-0 text-xs tracking-[0.12em] text-faint">№ {ticketNumber(bet.id)}</p>;
   return (
     <div className="flex h-full flex-col gap-5">
       <div className="hidden md:block">{serial}</div>
       <div className="flex items-end justify-between gap-6 md:flex-1 md:items-center">
         <div className="min-w-0">
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-muted">{s.kicker}</p>
-          <p className={`display mt-1 italic leading-none ${s.word.length > 7 ? "text-[2.3rem]" : "text-[2.75rem]"}`} style={{ color: s.color }}>
-            {s.word}
+          <p className="voice text-[1.3rem] text-muted">{s.kicker}</p>
+          <p className={`mt-3 ${s.word.length > 7 ? "text-[1.6rem]" : "text-[2rem]"}`} style={{ color: s.color }}>
+            <Stamp land>{s.word}</Stamp>
           </p>
-          <p className="mt-2 text-sm text-soft">{s.detail}</p>
+          <p className="mt-3 text-sm text-soft">{s.detail}</p>
         </div>
         <div className="md:hidden">{serial}</div>
       </div>
-      <p className="flex items-baseline justify-between gap-3 border-t border-white/[0.08] pt-3 text-xs">
-        <span className="font-semibold uppercase tracking-[0.2em] text-muted">Stake</span>
+      <p className="flex items-baseline justify-between gap-3 border-t border-edge/[0.12] pt-3 text-xs">
+        <span className="text-sm font-semibold text-muted">Stake</span>
         <span className="num text-sm text-soft">{stake}</span>
       </p>
     </div>
@@ -321,8 +355,8 @@ function ScoreReceipt({ bet, picks, viewerId }: { bet: BetVM; picks: ScoredPick[
   return (
     <section className="surface p-5 sm:p-6">
       <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-semibold text-soft">{mine ? "Your score on this bet" : "How everyone scored"}</h2>
-        {mine && <span className={`num text-2xl font-semibold ${(mine.edge ?? 0) >= 0 ? "text-yes" : "text-no"}`}>{edgePoints(mine.edge)}</span>}
+        <h2 className="text-lg font-semibold">{mine ? "Your score on this bet" : "How everyone scored"}</h2>
+        {mine && <span className={`display num text-[2rem] leading-none ${(mine.edge ?? 0) >= 0 ? "text-yes" : "text-no"}`}>{edgePoints(mine.edge)}</span>}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4rem] gap-x-3 gap-y-2 text-sm">
         <span className="eyebrow">Forecast</span>
@@ -378,7 +412,7 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
     <section className="surface p-5 sm:p-6">
       <div className="mb-5 flex items-baseline justify-between gap-3">
         <div>
-          <h2 className="eyebrow">The market</h2>
+          <h2 className="display text-[1.5rem]">The market</h2>
           {canPick && <p className="mt-1 text-xs text-iris">Tap a side to bet on it</p>}
         </div>
         <span className="text-sm text-muted">
@@ -405,13 +439,13 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
           return (
             <div
               key={o.id}
-              className={`group relative flex items-center gap-3 rounded-2xl border p-3.5 ${pickable ? "transition-colors" : ""}`}
+              className={`group relative flex items-center gap-3 rounded-xl border p-3.5 ${pickable ? "transition-colors hover:!border-[var(--color-iris)]" : ""}`}
               style={{
-                borderColor: won ? c : "rgb(255 255 255 / .07)",
-                background: won ? `color-mix(in oklab, ${c} 10%, transparent)` : "rgb(255 255 255 / .02)",
+                borderColor: won ? c : "var(--hairline-strong)",
+                background: won ? `color-mix(in oklab, ${c} 10%, transparent)` : "transparent",
               }}
             >
-              <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: c }} />
+              <span className="h-10 w-1.5 shrink-0 rounded-full" style={{ background: c }} />
               <div className="min-w-0 flex-1">
                 <p className="flex items-start gap-2 font-semibold leading-snug">
                   <span className="min-w-0 break-words [overflow-wrap:anywhere]">{o.label}</span>
@@ -426,7 +460,7 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
                     className={`mt-1 text-xs font-semibold transition-opacity ${mine ? "opacity-100" : "opacity-60 group-hover:opacity-100 group-focus-within:opacity-100"}`}
                     style={{ color: c }}
                   >
-                    {mine ? "Your pick · tap to change" : `Bet ${o.label.length > 24 ? "this" : o.label} →`}
+                    {mine ? "Your pick. Tap to change" : `Bet ${o.label.length > 24 ? "on this" : o.label}`}
                   </p>
                 )}
               </div>
@@ -462,8 +496,8 @@ function ChallengeMarket({ bet }: { bet: BetVM }) {
   return (
     <section className="surface p-5 sm:p-6">
       <div className="mb-5 flex items-center justify-between">
-        <h2 className="eyebrow flex items-center gap-2">
-          <Swords className="size-4" /> The challenge
+        <h2 className="display flex items-center gap-2 text-[1.5rem]">
+          <Swords className="size-5" /> The challenge
         </h2>
         <span className="text-sm text-muted">
           {bet.stakeMode === "money" ? <>Loser pays <span className="num text-fg">{money(bet.stakeCents)}</span></> : "Bragging rights"}
@@ -475,7 +509,7 @@ function ChallengeMarket({ bet }: { bet: BetVM }) {
           return (
             <div
               key={p.id}
-              className={`rounded-2xl border p-4 ${r === "pass" ? "border-yes/40 bg-yes/[0.07]" : r === "fail" ? "border-no/30 bg-no/[0.05]" : "border-white/[0.08] bg-white/[0.02]"}`}
+              className={`rounded-2xl border p-4 ${r === "pass" ? "border-yes/40 bg-yes/[0.07]" : r === "fail" ? "border-no/30 bg-no/[0.05]" : "border-edge/[0.08] bg-edge/[0.02]"}`}
             >
               <div className="mb-3 flex items-center gap-2.5">
                 <Avatar user={p.user} size="md" />
@@ -487,12 +521,12 @@ function ChallengeMarket({ bet }: { bet: BetVM }) {
                 </div>
                 {r && <span className={`chip ${r === "pass" ? "text-yes" : "text-no"}`}>{r === "pass" ? "Did it" : "Didn't"}</span>}
               </div>
-              <p className="display text-xl leading-snug">{p.task}</p>
+              <p className="display text-[1.45rem] leading-tight">{p.task}</p>
             </div>
           );
         })}
         {bet.phase === "open" && bet.challengeOpponent && !ps.some((p) => p.user.id === bet.challengeOpponent!.id) && (
-          <div className="grid place-items-center rounded-2xl border border-dashed border-white/15 p-4 text-center text-sm text-muted">
+          <div className="grid place-items-center rounded-2xl border border-dashed border-edge/15 p-4 text-center text-sm text-muted">
             <div>
               <Avatar user={bet.challengeOpponent} size="md" className="mx-auto mb-2 opacity-60" />
               Waiting on {firstName(bet.challengeOpponent.name)}
@@ -515,8 +549,8 @@ function Positions({ bet }: { bet: BetVM }) {
   if (bet.kind === "challenge" || people.length === 0) return null;
   return (
     <section className="surface overflow-hidden">
-      <h2 className="eyebrow px-5 pt-5">Who&apos;s on what</h2>
-      <ul className="mt-3 divide-y divide-white/[0.06]">
+      <h2 className="px-5 pt-5 text-lg font-semibold">Who&apos;s on what</h2>
+      <ul className="mt-3 divide-y divide-edge/[0.06]">
         {people.map((p) => (
           <PositionRow key={p.id} bet={bet} p={p} />
         ))}
@@ -555,7 +589,7 @@ function PositionRow({ bet, p }: { bet: BetVM; p: PositionVM }) {
             </span>
           )}
         </div>
-        {p.note && <p className="mt-1 text-[0.92rem] text-soft">“{p.note}”</p>}
+        {p.note && <p className="voice mt-1 text-[1.15rem] text-soft">“{p.note}”</p>}
       </div>
       {bet.stakeMode === "money" && <span className="num shrink-0 pt-0.5 text-sm font-semibold">{money(p.amountCents)}</span>}
     </li>
@@ -579,8 +613,7 @@ function ClaudeCard({
   if (c.state === "none" && raw.judgeMode !== "claude") return null;
   if (c.state === "none" && !bet.isPublic) return null;
   return (
-    <section className="surface relative overflow-hidden p-5 sm:p-6" style={{ borderColor: "color-mix(in oklab, var(--color-claude) 22%, transparent)" }}>
-      <div className="pointer-events-none absolute -right-20 -top-20 size-56 rounded-full bg-claude/10 blur-3xl" />
+    <section className="surface relative overflow-hidden p-5 sm:p-6" style={{ borderColor: "color-mix(in oklab, var(--color-claude) 35%, transparent)" }}>
       <div className="relative flex items-start gap-3.5">
         <span className={`size-11 shrink-0 ${c.state === "thinking" ? "animate-pulse" : ""}`}>
           <ClaudeGlyph />
@@ -588,7 +621,7 @@ function ClaudeCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-semibold">Claude&apos;s pick</h2>
-            {raw.judgeMode === "claude" && <span className="chip text-[#f3b79f]">Also the oracle</span>}
+            {raw.judgeMode === "claude" && <span className="chip text-claude">Also the oracle</span>}
           </div>
           {c.state === "thinking" && (
             <div className="mt-2 space-y-2">
@@ -624,11 +657,15 @@ function ClaudeReveal({ bet, p }: { bet: BetVM; p: PositionVM }) {
   return (
     <div className="mt-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="display text-3xl" style={{ color: c }}>
+        <span className="display text-[2.1rem]" style={{ color: c }}>
           {bet.options[idx]?.label}
         </span>
-        <span className="num rounded-lg bg-white/[0.06] px-2 py-0.5 text-sm">{p.confidence}%</span>
-        {settled && <span className={`chip ${right ? "text-yes" : "text-no"}`}>{right ? "Called it" : "Missed"}</span>}
+        <span className="num rounded-lg bg-edge/[0.06] px-2 py-0.5 text-sm">{p.confidence}%</span>
+        {settled && (
+          <span className={`ml-2 text-[1.05rem] ${right ? "text-yes" : "text-no"}`}>
+            <Stamp tilt={-6}>{right ? "Called it" : "Missed"}</Stamp>
+          </span>
+        )}
       </div>
       {p.note && <p className="mt-2.5 text-[0.95rem] leading-relaxed text-soft">{p.note}</p>}
       {p.sources && p.sources.length > 0 && (
@@ -678,12 +715,12 @@ function Outcome({
     const rows = bet.positions.filter((p) => !p.user.isBot);
     const moneyMoved = settlements.some((s) => s.netCents !== 0);
     return (
-      <section className="surface relative overflow-hidden p-5 sm:p-6" style={{ borderColor: "rgb(251 191 36 / .25)" }}>
-        <div className="pointer-events-none absolute -left-16 -top-24 size-64 rounded-full bg-gold/10 blur-3xl" />
-        <p className="eyebrow relative mb-1 flex items-center gap-2 text-gold">
+      <section className="surface relative overflow-hidden p-5 sm:p-6" style={{ borderColor: "color-mix(in oklab, var(--color-gold) 45%, transparent)" }}>
+        <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gold" />
+        <p className="eyebrow relative mb-2 flex items-center gap-2 text-gold">
           {bet.outcome.type === "void" ? <Ban className="size-4" /> : <Trophy className="size-4" />} Final result
         </p>
-        <p className="display relative text-4xl italic">{outcomeLabel(bet, bet.outcome)}</p>
+        <p className="display relative text-[2.6rem] leading-[0.95]">{outcomeLabel(bet, bet.outcome)}</p>
         {bet.proposalNote && <p className="relative mt-2 whitespace-pre-line text-sm text-soft">{linkify(bet.proposalNote)}</p>}
         <p className="relative mt-2 text-xs text-faint">
           Called by {bet.proposedBy?.isBot ? "Claude" : bet.proposedBy ? firstName(bet.proposedBy.name) : "the judge"} ·{" "}
@@ -696,7 +733,7 @@ function Outcome({
               const s = byUser.get(p.user.id);
               const tone = s?.result === "win" ? "text-yes" : s?.result === "loss" ? "text-no" : "text-muted";
               return (
-                <li key={p.id} className="flex items-center gap-2.5 rounded-xl bg-white/[0.03] px-3 py-2">
+                <li key={p.id} className="flex items-center gap-2.5 rounded-xl bg-edge/[0.04] px-3 py-2">
                   <Avatar user={p.user} size="sm" />
                   <span className="flex-1 truncate text-sm font-medium">{firstName(p.user.name)}</span>
                   <span className="text-right">
@@ -730,18 +767,18 @@ function Outcome({
   }
   if ((bet.status === "proposed" || bet.status === "disputed") && bet.proposal) {
     const disputed = bet.status === "disputed";
-    const color = disputed ? "#fb7185" : "#5ccbff";
+    const color = disputed ? "var(--color-no)" : "var(--color-sky)";
     return (
       <section className="surface p-5 sm:p-6" style={{ borderColor: `color-mix(in oklab, ${color} 30%, transparent)` }}>
         <p className="eyebrow mb-1" style={{ color }}>
           {disputed ? "Disputed — vote in progress" : "The call is in"}
         </p>
-        <p className="display text-[2.1rem] leading-tight">{outcomeLabel(bet, bet.proposal)}</p>
+        <p className="display text-[2.4rem] leading-[0.95]">{outcomeLabel(bet, bet.proposal)}</p>
         <p className="mt-1 text-sm text-muted">
           by {bet.proposedBy?.isBot ? "Claude" : bet.proposedBy ? firstName(bet.proposedBy.name) : "the judge"}
           {bet.proposedAt && <> · {relativeTime(bet.proposedAt, now)}</>}
         </p>
-        {bet.proposalNote && <p className="mt-3 whitespace-pre-line rounded-xl bg-white/[0.03] p-3 text-sm text-soft">{linkify(bet.proposalNote)}</p>}
+        {bet.proposalNote && <p className="mt-3 whitespace-pre-line rounded-xl bg-edge/[0.03] p-3 text-sm text-soft">{linkify(bet.proposalNote)}</p>}
         <div className="mt-4 text-sm text-muted">
           {disputed ? (
             <p>
@@ -757,7 +794,7 @@ function Outcome({
           )}
         </div>
         {reviews.length > 0 && (
-          <ul className="mt-4 space-y-2 border-t border-white/[0.06] pt-4">
+          <ul className="mt-4 space-y-2 border-t border-edge/[0.06] pt-4">
             {reviews.map((r) => (
               <li key={r.id} className="flex gap-2.5 text-sm">
                 <Avatar user={r.user} size="xs" className="mt-0.5" />
@@ -821,7 +858,7 @@ function ActionPanel({
   if (showReview) {
     const disputed = bet.status === "disputed";
     blocks.push(
-      <section key="review" className="surface p-5" style={{ borderColor: disputed ? "rgb(251 113 133 / .3)" : "rgb(92 203 255 / .3)" }}>
+      <section key="review" className="surface p-5" style={{ borderColor: `color-mix(in oklab, var(--color-${disputed ? "no" : "sky"}) 40%, transparent)` }}>
         <p className="mb-1 font-semibold">{disputed ? "Cast your vote" : "Do you agree with the call?"}</p>
         <p className="hint mb-4">
           {disputed
@@ -859,7 +896,7 @@ function ActionPanel({
           <div className="mt-4">{panel}</div>
         </details>
       ) : (
-        <section key="call" className="surface p-5" style={{ borderColor: "rgb(251 191 36 / .3)" }}>
+        <section key="call" className="surface p-5" style={{ borderColor: "color-mix(in oklab, var(--color-gold) 45%, transparent)" }}>
           {panel}
         </section>
       ),
@@ -891,8 +928,8 @@ function ActionPanel({
 
   if (canTake) {
     blocks.push(
-      <section key="take" className="surface p-5 sm:p-6">
-        {!bet.mine && <h2 className="display mb-4 text-[1.7rem]">{bet.kind === "challenge" ? "Accept the challenge" : "Get in on it"}</h2>}
+      <section key="take" id="take" className="surface scroll-mt-6 p-5 sm:p-6">
+        {!bet.mine && <h2 className="display mb-4 text-[2rem]">{bet.kind === "challenge" ? "Accept the challenge" : "Get in on it"}</h2>}
         {bet.mine && <h2 className="mb-4 font-semibold">Your position</h2>}
         <PositionForm
           bet={{
@@ -916,8 +953,8 @@ function ActionPanel({
     const idx = bet.options.findIndex((o) => o.id === bet.mine!.optionId);
     blocks.push(
       <section key="mine" className="surface p-5">
-        <p className="eyebrow mb-2">Your position · locked</p>
-        <p className="display text-3xl" style={{ color: bet.kind === "challenge" ? undefined : optionColor(bet.kind, idx) }}>
+        <p className="eyebrow mb-2">Your position (locked)</p>
+        <p className="display text-[2.1rem]" style={{ color: bet.kind === "challenge" ? undefined : optionColor(bet.kind, idx) }}>
           {bet.kind === "challenge" ? bet.mine.task : bet.options[idx]?.label}
         </p>
         <p className="mt-1 text-sm text-muted">
@@ -953,11 +990,11 @@ function Timeline({ bet, tz, now }: { bet: BetVM; tz: string; now: number }) {
   ];
   return (
     <section className="surface p-5">
-      <h2 className="eyebrow mb-4">Timeline</h2>
+      <h2 className="mb-4 text-lg font-semibold">Timeline</h2>
       <ol className="space-y-3.5">
         {steps.map((s) => (
           <li key={s.label} className="flex items-center gap-3 text-sm">
-            <span className={`size-2.5 shrink-0 rounded-full ${s.done ? "bg-iris shadow-[0_0_10px] shadow-iris/60" : "border border-white/20"}`} />
+            <span className={`size-2.5 shrink-0 rounded-full ${s.done ? "bg-iris" : "border-2 border-edge/20"}`} />
             <span className={`flex-1 ${s.done ? "text-fg" : "text-muted"}`}>{s.label}</span>
             <span className="text-xs text-muted">{s.at ? formatDateTime(s.at, tz) : "—"}</span>
           </li>
@@ -980,7 +1017,7 @@ function Comments({
 }) {
   return (
     <section className="surface p-5 sm:p-6">
-      <h2 className="eyebrow mb-4">Trash talk {comments.length > 0 && <span className="num ml-1 text-faint">{comments.length}</span>}</h2>
+      <h2 className="mb-4 text-lg font-semibold">Trash talk {comments.length > 0 && <span className="num ml-1 text-base text-faint">{comments.length}</span>}</h2>
       {comments.length > 0 && (
         <ul className="mb-5 space-y-4">
           {comments.map((c) => (
@@ -990,7 +1027,7 @@ function Comments({
                 <p className="text-xs text-muted">
                   <span className="font-semibold text-soft">{firstName(c.user.name)}</span> · {relativeTime(c.createdAt, now)}
                 </p>
-                <p className="mt-0.5 whitespace-pre-line break-words text-[0.95rem]">{c.body}</p>
+                <p className="voice mt-0.5 whitespace-pre-line break-words text-[1.2rem]">{c.body}</p>
               </div>
               {c.user.id === viewerId && <DeleteCommentButton id={c.id} />}
             </li>

@@ -67,7 +67,7 @@ export function NewBetPushToggle({ groupId, on: initial }: { groupId: string; on
       <input
         type="checkbox"
         role="switch"
-        className="mt-1 size-5 shrink-0 accent-[#8e7dff]"
+        className="mt-1 size-5 shrink-0 accent-[var(--color-iris)]"
         checked={on}
         disabled={pending}
         onChange={(e) => {

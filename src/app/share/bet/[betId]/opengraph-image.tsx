@@ -22,7 +22,6 @@ export default async function Image({ params }: { params: Promise<{ betId: strin
     eyebrow: `A bet in ${t.groupName}`,
     hue: t.groupHue,
     headline: t.title,
-    quote: true,
     stub: { kicker: "Betting", word: t.label, detail: t.detail, tone: t.tone },
     serial: ticketNumber(t.id),
     cta: t.open ? "Make your call" : "See how it went",

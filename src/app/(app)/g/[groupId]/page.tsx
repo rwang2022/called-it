@@ -73,7 +73,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
     <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_280px]">
       <div className="min-w-0">
         {sp.welcome === "1" && (
-          <div className="surface mb-6 flex animate-rise flex-col gap-4 border-iris/30 bg-iris/10 p-5 sm:flex-row sm:items-center">
+          <div className="surface mb-6 flex animate-rise flex-col gap-4 !border-iris/40 !bg-iris/[0.07] p-5 sm:flex-row sm:items-center">
             <PartyPopper className="size-7 shrink-0 text-iris" />
             <div className="flex-1">
               <p className="font-semibold">Your group is ready.</p>
@@ -85,7 +85,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
 
         <div className="scrollbar-none -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {FILTERS.map((x) => (
-            <Link key={x.id} href={href({ f: x.id, cat: null })} className={`btn btn-sm shrink-0 ${f === x.id ? "btn-light" : "btn-ghost"}`}>
+            <Link key={x.id} href={href({ f: x.id, cat: null })} className={`btn btn-sm shrink-0 rounded-full ${f === x.id ? "btn-light" : "btn-ghost"}`}>
               {x.label}
             </Link>
           ))}

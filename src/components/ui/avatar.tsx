@@ -72,7 +72,8 @@ export function Avatar({
         background: `linear-gradient(135deg, oklch(0.68 0.15 ${h}), oklch(0.5 0.17 ${(h + 50) % 360}))`,
       }}
     >
-      {initials(user.name)}
+      {/* A tiny avatar only has room for one letter. */}
+      {size === "xs" ? initials(user.name).slice(0, 1) : initials(user.name)}
     </span>
   );
 }

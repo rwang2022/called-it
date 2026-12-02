@@ -37,12 +37,12 @@ export function SignInMethods(props: Props) {
       <p className="mb-5 text-sm text-muted">Ways you can get into this account.</p>
 
       {props.error && (
-        <p role="alert" className="mb-4 rounded-2xl border border-no/30 bg-no/10 px-4 py-3 text-sm text-[#fecdd3]">
+        <p role="alert" className="mb-4 rounded-2xl border border-no/30 bg-no/10 px-4 py-3 text-sm text-no">
           {props.error}
         </p>
       )}
 
-      <ul className="divide-y divide-white/[0.06]">
+      <ul className="divide-y divide-edge/[0.06]">
         <li className="flex items-center justify-between gap-4 py-3">
           <span className="flex items-center gap-3 text-sm">
             <GoogleG /> Google

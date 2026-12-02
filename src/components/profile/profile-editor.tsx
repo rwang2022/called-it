@@ -97,7 +97,7 @@ export function ProfileEditor({ user }: Props) {
           />
         </div>
 
-        <div className="min-w-0 flex-1 sm:border-l sm:border-white/[0.06] sm:pl-5">
+        <div className="min-w-0 flex-1 sm:border-l sm:border-edge/[0.06] sm:pl-5">
           {editingName ? (
             <form
               className="flex gap-2"

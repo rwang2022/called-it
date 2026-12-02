@@ -1,6 +1,6 @@
 /**
  * A row of figures ruled like a printed scorecard: one panel, hairline
- * columns, small-caps labels, and the figures set in the display serif.
+ * columns, a plain label over each figure, set in the condensed display face.
  * Two columns on phones, four from `sm` up.
  */
 export type ScoreItem = {
@@ -25,13 +25,13 @@ export function Scorecard({ items, className = "" }: { items: ScoreItem[]; class
   return (
     <dl className={`surface grid grid-cols-2 overflow-hidden sm:grid-cols-4 ${className}`}>
       {items.map((it, i) => (
-        <div key={it.label} className={`min-w-0 border-white/[0.07] px-4 py-3.5 sm:px-5 sm:py-4 ${RULES[i] ?? ""}`}>
-          <dt className="flex items-center gap-1.5 text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-muted">
+        <div key={it.label} className={`min-w-0 border-edge/10 px-4 py-3.5 sm:px-5 sm:py-4 ${RULES[i] ?? ""}`}>
+          <dt className="flex items-center gap-1.5 text-[0.8rem] font-semibold text-muted">
             {it.icon}
             {it.label}
           </dt>
           <dd
-            className={`display mt-1.5 flex items-center gap-1.5 text-[2.1rem] leading-none ${
+            className={`display num mt-1.5 flex items-center gap-1.5 text-[2.3rem] leading-none ${
               it.tone === "yes" ? "text-yes" : it.tone === "no" ? "text-no" : "text-fg"
             }`}
           >

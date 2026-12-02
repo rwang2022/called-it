@@ -8,20 +8,25 @@ import { categoryOf } from "@/lib/categories";
 import { smartQuotes } from "@/lib/ticket-art";
 import { BinaryBar, MultiBars, PotLabel } from "./odds";
 import { StatusPill } from "./status-pill";
+import { Stamp } from "../ui/slip";
 
 function MyPick({ bet }: { bet: BetVM }) {
   if (bet.myResult && bet.status === "settled") {
     const net = bet.myNetCents ?? 0;
     const color = bet.myResult === "win" ? "text-yes" : bet.myResult === "loss" ? "text-no" : "text-muted";
+    // Your result, stamped on your slip.
     return (
-      <span className={`chip ${color}`} style={{ borderColor: "currentColor", background: "transparent" }}>
-        {bet.myResult === "win" ? "Won" : bet.myResult === "loss" ? "Lost" : "Push"}
-        {bet.stakeMode === "money" && net !== 0 && <span className="num">{signedMoney(net)}</span>}
+      <span className={`mr-1 text-[0.95rem] ${color}`}>
+        <Stamp tilt={-4}>
+          {bet.myResult === "win" ? "Won" : bet.myResult === "loss" ? "Lost" : "Push"}
+          {bet.stakeMode === "money" && net !== 0 && <span className="num">{signedMoney(net)}</span>}
+        </Stamp>
       </span>
     );
   }
   if (!bet.mine) return null;
-  const label = bet.kind === "challenge" ? "You're in" : (bet.options.find((o) => o.id === bet.mine!.optionId)?.label ?? "In");
+  if (bet.kind === "challenge") return <span className="chip text-fg">You&apos;re in</span>;
+  const label = bet.options.find((o) => o.id === bet.mine!.optionId)?.label ?? "In";
   return <span className="chip text-fg">You: {label}</span>;
 }
 
@@ -59,11 +64,13 @@ export function BetCard({ bet, now, showGroup = false, index = 0 }: { bet: BetVM
       className="slip-card group relative flex animate-rise flex-col overflow-hidden"
       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
     >
+      {/* The group's colour band, printed along the top of the slip */}
+      <span aria-hidden className="h-1 shrink-0" style={{ background: `oklch(var(--hue-band) ${h})` }} />
       <div className="flex-1 p-4 pb-4 sm:p-5 sm:pb-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="mb-2.5 flex min-h-7 items-center justify-between gap-2">
           <div
-            className="flex min-w-0 items-center gap-2 text-[0.66rem] font-semibold uppercase tracking-[0.18em]"
-            style={{ color: showGroup ? `oklch(0.82 0.1 ${h})` : "var(--color-muted)" }}
+            className="flex min-w-0 items-center gap-1.5 text-[0.8rem] font-semibold"
+            style={{ color: showGroup ? `oklch(var(--hue-text) ${h})` : "var(--color-muted)" }}
           >
             <CategoryIcon id={bet.category} className="size-3.5 shrink-0" />
             <span className="truncate">{showGroup ? bet.group.name : categoryOf(bet.category).label}</span>
@@ -74,7 +81,7 @@ export function BetCard({ bet, now, showGroup = false, index = 0 }: { bet: BetVM
           </span>
         </div>
 
-        <h3 className="display mb-4 line-clamp-3 text-[1.5rem] leading-[1.1] text-fg transition-colors group-hover:text-white sm:text-[1.65rem]">
+        <h3 className="display mb-4 line-clamp-3 text-[1.7rem] leading-[1.02] text-fg sm:text-[1.8rem]">
           {smartQuotes(bet.title)}
         </h3>
 
@@ -87,8 +94,8 @@ export function BetCard({ bet, now, showGroup = false, index = 0 }: { bet: BetVM
 
       {/* The stub, behind a perforation */}
       <div
-        className="relative flex flex-wrap items-center gap-x-2.5 gap-y-2 border-t-2 border-dashed border-white/[0.1] px-4 py-3 text-sm sm:px-5"
-        style={{ backgroundImage: `linear-gradient(180deg, oklch(0.6 0.12 ${h} / 0.03), oklch(0.6 0.14 ${h} / 0.09))` }}
+        className="relative flex flex-wrap items-center gap-x-2.5 gap-y-2 border-t-2 border-dashed border-edge/15 px-4 py-3 text-sm sm:px-5"
+        style={{ backgroundColor: `oklch(0.62 0.12 ${h} / 0.06)` }}
       >
         <span aria-hidden className="notch -left-2 -top-[9px] size-4" />
         <span aria-hidden className="notch -right-2 -top-[9px] size-4" />

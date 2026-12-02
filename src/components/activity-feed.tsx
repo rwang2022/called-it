@@ -41,7 +41,7 @@ function describe(r: Row) {
 export function ActivityFeed({ rows, now }: { rows: Row[]; now: number }) {
   if (rows.length === 0) return <p className="text-sm text-faint">Nothing yet. Post the first bet.</p>;
   return (
-    <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-white/[0.07]">
+    <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-edge/[0.12]">
       {rows.map((r) => {
         const body = (
           <div className="flex gap-3">

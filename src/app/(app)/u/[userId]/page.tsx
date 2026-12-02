@@ -22,6 +22,8 @@ import { Scorecard } from "@/components/ui/scorecard";
 import { requestNow } from "@/lib/now";
 import { vapidPublicKey } from "@/lib/notify";
 import { NotificationSettings } from "@/components/push/notification-settings";
+import { ThemePicker } from "@/components/profile/theme-picker";
+import { cookies } from "next/headers";
 import { SignInMethods } from "@/components/auth/sign-in-methods";
 import { ProfileEditor } from "@/components/profile/profile-editor";
 
@@ -84,10 +86,10 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   return (
     <div>
       <header className="mb-8 flex animate-rise flex-col items-start gap-5 sm:flex-row sm:items-center">
-        <Avatar user={target} size="2xl" className="shadow-2xl shadow-iris/20 ring-4 ring-white/10 ring-offset-4 ring-offset-ink-950" />
+        <Avatar user={target} size="2xl" className="ring-4 ring-ink-900" />
         <div>
-          <p className="eyebrow mb-2">{isBot ? "AI forecaster" : isMe ? "Your record" : "Forecaster"}</p>
-          <h1 className="display text-[2.9rem] leading-none sm:text-[3.6rem]">
+          <p className="voice mb-1 text-[1.5rem] text-muted">{isBot ? "AI forecaster" : isMe ? "Your record" : "Forecaster"}</p>
+          <h1 className="display text-[3.1rem] leading-[0.95] sm:text-[3.9rem]">
             {isBot ? "Claude" : target.name}
             <span className="text-gold">.</span>
           </h1>
@@ -128,6 +130,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
       {isMe && !isBot && <ProfileEditor user={target} />}
       {isMe && !isBot && <NotificationSettings publicKey={vapidPublicKey()} />}
+      {isMe && !isBot && <ThemePicker initial={await themeChoice()} />}
       {isMe && !isBot && (
         <SignInMethods {...(await signInInfo(viewer.id))} googleAvailable={googleConfigured()} error={sp.error ? (LINK_ERRORS[sp.error] ?? null) : null} />
       )}
@@ -139,14 +142,14 @@ export default async function ProfilePage({ params, searchParams }: Props) {
       ) : (
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <section className="surface p-5 sm:p-6">
-            <h2 className="display mb-1 text-[1.6rem] leading-tight">Calibration</h2>
+            <h2 className="mb-1 text-lg font-semibold">Calibration</h2>
             <p className="mb-4 text-sm text-muted">{calibrationRead}</p>
             <CalibrationChart buckets={s.calibration} />
             <p className="hint mt-3">Each dot groups calls by stated confidence. Above the line: underconfident. Below: overconfident.</p>
           </section>
           <section className="surface p-5 sm:p-6">
-            <h2 className="display mb-1 text-[1.6rem] leading-tight">
-              Where {isMe ? "you’re" : isBot ? "it’s" : "they’re"} <em>sharp</em>
+            <h2 className="mb-1 text-lg font-semibold">
+              Where {isMe ? "you’re" : isBot ? "it’s" : "they’re"} sharp
             </h2>
             <p className="mb-5 text-sm text-muted">Hit rate by category.</p>
             <CategoryBars
@@ -161,7 +164,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           {!isBot && (
             <section className="surface p-5 sm:p-6 lg:col-span-2">
               <div className="mb-4 flex items-baseline justify-between">
-                <h2 className="display text-[1.6rem] leading-tight">Winnings over time</h2>
+                <h2 className="text-lg font-semibold">Winnings over time</h2>
                 <span className={`display text-[1.75rem] leading-none ${s.netCents > 0 ? "text-yes" : s.netCents < 0 ? "text-no" : ""}`}>{signedMoney(s.netCents)}</span>
               </div>
               <PnlChart points={p.pnl} tz={tz} />
@@ -169,19 +172,19 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           )}
           {p.headToHead.length > 0 && (
             <section className="surface p-5 sm:p-6">
-              <h2 className="display mb-4 text-[1.6rem] leading-tight">Head to head</h2>
+              <h2 className="mb-4 text-lg font-semibold">Head to head</h2>
               {(nemesis || victim) && (
                 <div className="mb-4 grid grid-cols-2 gap-2 text-sm">
                   {victim && (
                     <div className="rounded-xl bg-yes/[0.07] p-3">
-                      <p className="text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-yes">Owns</p>
-                      <p className="display mt-0.5 truncate text-xl">{victim.user.isBot ? "Claude" : firstName(victim.user.name)}</p>
+                      <p className="text-[0.8rem] font-semibold text-yes">Owns</p>
+                      <p className="display mt-0.5 truncate text-[1.6rem]">{victim.user.isBot ? "Claude" : firstName(victim.user.name)}</p>
                     </div>
                   )}
                   {nemesis && (
                     <div className="rounded-xl bg-no/[0.07] p-3">
-                      <p className="text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-no">Nemesis</p>
-                      <p className="display mt-0.5 truncate text-xl">{nemesis.user.isBot ? "Claude" : firstName(nemesis.user.name)}</p>
+                      <p className="text-[0.8rem] font-semibold text-no">Nemesis</p>
+                      <p className="display mt-0.5 truncate text-[1.6rem]">{nemesis.user.isBot ? "Claude" : firstName(nemesis.user.name)}</p>
                     </div>
                   )}
                 </div>
@@ -204,7 +207,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           )}
           {!isBot && p.vsClaude && (
             <section className="surface relative overflow-hidden p-5 sm:p-6" style={{ borderColor: "color-mix(in oklab, var(--color-claude) 22%, transparent)" }}>
-              <h2 className="display mb-1 text-[1.6rem] leading-tight">
+              <h2 className="mb-1 text-lg font-semibold">
                 <em>vs.</em> Claude
               </h2>
               <p className="mb-4 text-sm text-muted">On public bets you both played.</p>
@@ -245,3 +248,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   );
 }
 
+async function themeChoice() {
+  const v = (await cookies()).get("theme")?.value;
+  return v === "light" || v === "dark" ? v : "system";
+}

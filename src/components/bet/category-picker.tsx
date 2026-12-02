@@ -19,7 +19,7 @@ export function CategoryPicker({ betId, category }: { betId: string; category: s
       style={{
         background: `oklch(0.78 0.13 ${c.hue} / 0.1)`,
         borderColor: `oklch(0.78 0.13 ${c.hue} / 0.22)`,
-        color: `oklch(0.86 0.09 ${c.hue})`,
+        color: `oklch(var(--hue-text) ${c.hue})`,
       }}
       title="Change category"
     >

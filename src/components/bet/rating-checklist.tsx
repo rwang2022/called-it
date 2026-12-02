@@ -37,7 +37,7 @@ export function RatingChecklist({
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">Will this count toward scores?</h2>
-        <span className={`rounded-full px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide ${o.willCount ? "bg-yes/15 text-yes" : "bg-gold/15 text-gold"}`}>
+        <span className={`rounded-full px-2 py-0.5 text-[0.72rem] font-semibold ${o.willCount ? "bg-yes/15 text-yes" : "bg-gold/15 text-gold"}`}>
           {o.willCount ? "On track" : "Not yet"}
         </span>
       </div>

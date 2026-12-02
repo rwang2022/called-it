@@ -3,13 +3,13 @@ import type { Phase } from "@/lib/engine/rules";
 import { Countdown } from "../ui/countdown";
 
 const STYLE: Record<Phase, { label: string; color: string }> = {
-  open: { label: "Open", color: "#34d399" },
-  locked: { label: "Locked", color: "#a5b4fc" },
-  awaiting: { label: "Awaiting call", color: "#fbbf24" },
-  proposed: { label: "Called", color: "#5ccbff" },
-  disputed: { label: "Disputed", color: "#fb7185" },
-  settled: { label: "Settled", color: "#959cae" },
-  cancelled: { label: "Cancelled", color: "#5f6678" },
+  open: { label: "Open", color: "var(--color-yes)" },
+  locked: { label: "Locked", color: "var(--color-iris)" },
+  awaiting: { label: "Awaiting call", color: "var(--color-gold)" },
+  proposed: { label: "Called", color: "var(--color-sky)" },
+  disputed: { label: "Disputed", color: "var(--color-no)" },
+  settled: { label: "Settled", color: "var(--color-muted)" },
+  cancelled: { label: "Cancelled", color: "var(--color-faint)" },
 };
 
 export function StatusPill({

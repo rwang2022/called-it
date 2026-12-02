@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Send, Share2, Trash2 } from "lucide-react";
+import { Check, Send, Share2, Trash2, Trophy } from "lucide-react";
 import confetti from "canvas-confetti";
 import { addComment, askClaudeToCall, cancelBet, deleteComment } from "@/lib/actions/bets";
 import { useAction } from "../ui/use-action";
@@ -11,18 +11,19 @@ import { useToast } from "../ui/toast";
 import { ClaudeGlyph } from "../ui/avatar";
 import { SHARE_LINK_VERSION } from "@/lib/ticket-art";
 
-export function ShareButton({ title }: { title: string }) {
+/** Shares the bet's link. After a win it's a brag: same link, louder button. */
+export function ShareButton({ title, brag = false }: { title: string; brag?: boolean }) {
   const toast = useToast();
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
-      className="btn btn-ghost btn-sm"
+      className={`btn btn-sm ${brag ? "btn-primary" : "btn-ghost"}`}
       onClick={async () => {
         const url = `${window.location.origin}${window.location.pathname}?v=${SHARE_LINK_VERSION}`;
         if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) {
           try {
-            await navigator.share({ title, url });
+            await navigator.share({ title: brag ? `Called it: ${title}` : title, url });
             return;
           } catch {
             /* user cancelled */
@@ -34,8 +35,8 @@ export function ShareButton({ title }: { title: string }) {
         setTimeout(() => setCopied(false), 2000);
       }}
     >
-      {copied ? <Check className="size-4" /> : <Share2 className="size-4" />}
-      Share
+      {copied ? <Check className="size-4" /> : brag ? <Trophy className="size-4" /> : <Share2 className="size-4" />}
+      {brag ? "Brag" : "Share"}
     </button>
   );
 }

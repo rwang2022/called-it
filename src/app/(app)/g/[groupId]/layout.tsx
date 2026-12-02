@@ -19,12 +19,12 @@ export default async function GroupLayout({ children, params }: { children: Reac
       <HueGlow hue={group.hue} at="100% -12%" strength={0.16} />
       <header className="mb-6 flex animate-rise flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex min-w-0 items-center gap-4">
-          <GroupMonogram name={group.name} hue={group.hue} className="size-16 rounded-[20px] text-[2.4rem]" />
+          <GroupMonogram name={group.name} hue={group.hue} className="size-16 rounded-2xl text-[2.6rem]" />
           <div className="min-w-0">
-            <p className="eyebrow mb-1.5" style={{ color: `oklch(0.82 0.1 ${group.hue})` }}>
+            <p className="voice mb-1 text-[1.25rem]" style={{ color: `oklch(var(--hue-text) ${group.hue})` }}>
               Est. {est}
             </p>
-            <h1 className="display truncate text-[2.4rem] leading-none sm:text-[3rem]">{group.name}</h1>
+            <h1 className="display truncate text-[2.6rem] leading-[0.95] sm:text-[3.4rem]">{group.name}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
               <AvatarStack users={members} max={6} size="xs" />
               {members.length} {members.length === 1 ? "member" : "members"}

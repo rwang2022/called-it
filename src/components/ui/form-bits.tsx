@@ -29,7 +29,7 @@ export function FieldLabel({
         {n !== undefined && (
           <span
             className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold transition-colors ${
-              done ? "bg-yes text-ink-950" : "bg-iris/20 text-iris ring-1 ring-iris/50"
+              done ? "bg-yes text-on-accent" : "bg-iris/20 text-iris ring-1 ring-iris/50"
             }`}
             aria-hidden
           >
@@ -38,7 +38,7 @@ export function FieldLabel({
         )}
         {children}
         {required && !done && (
-          <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide text-gold">Required</span>
+          <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[0.72rem] font-semibold text-gold">Required</span>
         )}
       </Tag>
       {aside}
@@ -81,7 +81,7 @@ export function SidePicker({
             disabled={blocked || disabled}
             onClick={() => onChange(o.key)}
             title={blocked ? "You can't bet against yourself" : undefined}
-            className={`flex w-full min-w-0 items-center gap-3 rounded-2xl border-2 px-4 py-2.5 text-left font-semibold transition-all hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-30 ${
+            className={`flex w-full min-w-0 items-center gap-3 rounded-2xl border-2 px-4 py-2.5 text-left font-semibold transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-30 ${
               kind === "binary" ? "min-h-16 text-lg" : "min-h-[52px]"
             }`}
             style={{
@@ -96,7 +96,7 @@ export function SidePicker({
               style={{ borderColor: c, background: on ? c : "transparent" }}
               aria-hidden
             >
-              {on && <Check className="size-3 text-ink-950" strokeWidth={3.5} />}
+              {on && <Check className="size-3 text-on-accent" strokeWidth={3.5} />}
             </span>
             {/* Long labels wrap rather than push the button past the card's edge. */}
             <span className="min-w-0 break-words leading-snug [overflow-wrap:anywhere]">{o.label}</span>

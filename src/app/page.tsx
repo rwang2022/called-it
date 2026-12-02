@@ -46,7 +46,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
 
       <section className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-8 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
         <div className="animate-rise">
-          <span className="chip mb-6 gap-2 border-claude/30 bg-claude/10 text-[#f3b79f]">
+          <span className="chip mb-6 gap-2 border-claude/30 bg-claude/10 text-claude">
             <span className="inline-block size-3.5 shrink-0"><ClaudeGlyph /></span>
             Now with Claude at the table
           </span>
@@ -64,7 +64,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           </p>
 
           {error && (
-            <p role="alert" className="mt-6 max-w-md rounded-2xl border border-no/30 bg-no/10 px-4 py-3 text-sm text-[#fecdd3]">
+            <p role="alert" className="mt-6 max-w-md rounded-2xl border border-no/30 bg-no/10 px-4 py-3 text-sm text-no">
               {error}
             </p>
           )}
@@ -80,7 +80,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           <p className="mt-4 text-sm text-muted">Free. Invite-only groups. No real money moves here.</p>
 
           {devLoginEnabled() && (
-            <div className="mt-7 max-w-md rounded-2xl border border-dashed border-white/15 p-4">
+            <div className="mt-7 max-w-md rounded-2xl border border-dashed border-edge/15 p-4">
               <p className="eyebrow mb-3">Local dev · sign in as a demo friend</p>
               <div className="flex flex-wrap gap-2">
                 {DEV_USERS.map(([id, name]) => (
@@ -139,7 +139,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         </div>
       </section>
 
-      <footer className="border-t border-white/[0.06] py-8 text-center text-xs text-faint">
+      <footer className="border-t border-edge/[0.06] py-8 text-center text-xs text-faint">
         {APP_NAME} is a scoreboard and IOU tracker for friends. It never holds or moves money. Bet responsibly.
         <span className="mx-2">·</span>
         <Link href="/how-it-works" className="hover:text-muted">How it works</Link>
@@ -152,11 +152,11 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
 
 function Feature({ n, title, claude, children }: { n: number; title: string; claude?: boolean; children: React.ReactNode }) {
   return (
-    <li className="border-t border-white/10 pt-5">
+    <li className="border-t border-edge/10 pt-5">
       <div className="mb-5 flex items-center justify-between">
         <span className="num text-xs tracking-[0.18em] text-faint">№ {String(n).padStart(2, "0")}</span>
         {claude && (
-          <span className="flex items-center gap-1.5 text-xs text-[#f3b79f]">
+          <span className="flex items-center gap-1.5 text-xs text-claude">
             <span className="inline-block size-3"><ClaudeGlyph /></span>
             Claude
           </span>
@@ -200,7 +200,7 @@ function HeroCards() {
             </div>
           }
         >
-          <p className="text-[0.62rem] font-semibold uppercase tracking-[0.2em]" style={{ color: `oklch(0.82 0.1 ${hue})` }}>
+          <p className="text-[0.62rem] font-semibold uppercase tracking-[0.2em]" style={{ color: `oklch(var(--hue-text) ${hue})` }}>
             A bet in The Group Chat
           </p>
           <p className="display relative mt-2.5 text-[1.75rem] leading-[1.08]">
@@ -243,14 +243,14 @@ function HeroCards() {
       >
         <p className="eyebrow mb-3 text-[0.62rem]">Forecast skill</p>
         {[
-          ["Priya", 0.41, "#fbbf24"],
-          ["Claude", 0.33, "#e8845f"],
-          ["Sam", 0.18, "#a5b4fc"],
+          ["Priya", 0.41, "var(--color-gold)"],
+          ["Claude", 0.33, "var(--color-claude)"],
+          ["Sam", 0.18, "var(--color-iris)"],
         ].map(([n, v, c], i) => (
           <div key={n as string} className="mb-2 flex items-center gap-2.5 text-sm last:mb-0">
             <span className="display w-3 text-base italic text-faint">{i + 1}</span>
             <span className="w-14 font-medium">{n as string}</span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-edge/[0.06]">
               <div className="h-full rounded-full" style={{ width: `${(v as number) * 220}%`, background: c as string }} />
             </div>
             <span className="num w-9 text-right text-xs text-muted">+{Math.round((v as number) * 100)}</span>

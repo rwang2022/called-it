@@ -204,9 +204,9 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
         )}
         <div className="flex flex-1 gap-1.5">
           {STEPS.map((s, i) => (
-            <div key={s} className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+            <div key={s} className="h-1.5 flex-1 overflow-hidden rounded-full bg-edge/10">
               <motion.div
-                className="h-full rounded-full bg-gradient-to-r from-iris to-sky"
+                className="h-full rounded-full bg-iris"
                 initial={false}
                 animate={{ width: i <= step ? "100%" : "0%" }}
                 transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
@@ -510,7 +510,7 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
                   onChange={setClosesAt}
                 />
                 {closesAt - now < MIN_OPEN_MS && (
-                  <p className="-mt-3 rounded-xl border border-gold/30 bg-gold/10 px-3 py-2 text-xs text-[#fde68a]">
+                  <p className="-mt-3 rounded-xl border border-gold/40 bg-gold/[0.07] px-3 py-2 text-xs text-gold">
                     Betting closes in under an hour, so this one will be unrated: fine for fun, but it won&apos;t count toward anyone&apos;s forecasting score.
                   </p>
                 )}
@@ -519,8 +519,8 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
                   <div className="grid gap-2">
                     <JudgeOption on={judgeMode === "creator"} disabled={subjectIsMe} onClick={() => setJudgeMode("creator")} icon={<Avatar user={me} size="sm" />} title="Me" sub={subjectIsMe ? "Not allowed — the bet is about you." : "You call it; everyone gets 24h to dispute."} />
                     {judgeMode === "creator" && kind !== "challenge" && (
-                      <div className="rounded-2xl border border-gold/30 bg-gold/[0.07] p-3.5">
-                        <p className="text-[0.84rem] leading-snug text-[#fde68a]">
+                      <div className="rounded-xl border border-gold/40 bg-gold/[0.07] p-3.5">
+                        <p className="text-[0.84rem] leading-snug text-gold">
                           If you also bet, your side only counts toward scores when someone on the other side confirms your call (or it
                           survives a dispute vote). A judge with no stake always counts.
                         </p>
@@ -586,7 +586,7 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
                     {kind === "challenge" && (
                       <div className="surface p-4">
                         <p className="text-sm text-muted">Your task</p>
-                        <p className="display text-2xl">{myTask}</p>
+                        <p className="display text-[1.8rem]">{myTask}</p>
                       </div>
                     )}
                     {stakeMode === "money" && customStakes && kind !== "challenge" && (
@@ -603,7 +603,7 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
                     <div>
                       <div className="mb-1 flex items-baseline justify-between">
                         <span className="label mb-0">{kind === "challenge" ? "Chance you'll pull it off" : "How sure are you?"}</span>
-                        <span className="num text-2xl font-semibold text-iris">{kind === "binary" ? Math.max(50, confidence) : confidence}%</span>
+                        <span className="display num text-[2.2rem] leading-none text-iris">{kind === "binary" ? Math.max(50, confidence) : confidence}%</span>
                       </div>
                       <input
                         type="range"
@@ -642,7 +642,7 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
       </AnimatePresence>
 
       <div className="sticky bottom-[calc(76px+var(--safe-bottom))] z-30 mt-8 lg:bottom-6">
-        <div className="rounded-2xl border border-white/[0.08] bg-ink-900/85 p-2 shadow-2xl shadow-black/60 backdrop-blur-xl">
+        <div className="-mx-2 rounded-[18px] bg-ink-950/85 p-2 backdrop-blur-xl">
           <button
             className="btn btn-primary btn-lg w-full"
             disabled={!canNext || pending}
@@ -662,7 +662,7 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
 function Step({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
     <section>
-      <h1 className="display text-[2.4rem] leading-none sm:text-[2.9rem]">{title}</h1>
+      <h1 className="display text-[2.7rem] leading-[0.95] sm:text-[3.3rem]">{title}</h1>
       {sub && <p className="mt-2 text-muted">{sub}</p>}
       <div className="mt-7">{children}</div>
     </section>
@@ -673,17 +673,16 @@ function KindCard({ on, onClick, icon, hue, title, example }: { on: boolean; onC
   return (
     <button
       onClick={onClick}
-      className={`surface surface-hover flex items-center gap-4 p-5 text-left ${on ? "!border-iris/60" : ""}`}
-      style={on ? { background: `linear-gradient(180deg, oklch(0.7 0.14 ${hue} / .14), oklch(0.7 0.14 ${hue} / .04))` } : undefined}
+      className={`surface surface-hover flex items-center gap-4 p-5 text-left ${on ? "!border-iris ring-1 ring-iris" : ""}`}
     >
-      <span className="grid size-12 shrink-0 place-items-center rounded-2xl" style={{ background: `oklch(0.78 0.13 ${hue} / .14)`, color: `oklch(0.84 0.12 ${hue})` }}>
+      <span className="grid size-12 shrink-0 place-items-center rounded-2xl" style={{ background: `oklch(0.7 0.13 ${hue} / .14)`, color: `oklch(var(--hue-text) ${hue})` }}>
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[1.05rem] font-semibold">{title}</span>
+        <span className="display block text-[1.55rem]">{title}</span>
         <span className="block text-sm text-muted">{example}</span>
       </span>
-      <span className={`grid size-6 shrink-0 place-items-center rounded-full border ${on ? "border-iris bg-iris text-ink-950" : "border-white/20"}`}>
+      <span className={`grid size-6 shrink-0 place-items-center rounded-full border ${on ? "border-iris bg-iris text-on-accent" : "border-edge/20"}`}>
         {on && <Check className="size-3.5" strokeWidth={3.5} />}
       </span>
     </button>
@@ -695,7 +694,7 @@ function Choice({ on, onClick, icon, title, sub, disabled }: { on: boolean; onCl
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`rounded-2xl border p-4 text-left transition-all disabled:opacity-40 ${on ? "border-iris/60 bg-iris/10" : "border-white/[0.09] bg-white/[0.02] hover:bg-white/[0.05]"}`}
+      className={`rounded-2xl border p-4 text-left transition-all disabled:opacity-40 ${on ? "border-iris bg-iris/[0.07] ring-1 ring-iris" : "border-edge/15 bg-ink-900 hover:border-edge/30"}`}
     >
       {icon && <span className={`mb-2 block ${on ? "text-iris" : "text-muted"}`}>{icon}</span>}
       <span className="block font-semibold">{title}</span>
@@ -709,27 +708,27 @@ function JudgeOption({ on, onClick, icon, title, sub, disabled }: { on: boolean;
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`flex items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-40 ${on ? "border-iris/60 bg-iris/10" : "border-white/[0.09] bg-white/[0.02] hover:bg-white/[0.05]"}`}
+      className={`flex items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-40 ${on ? "border-iris bg-iris/[0.07] ring-1 ring-iris" : "border-edge/15 bg-ink-900 hover:border-edge/30"}`}
     >
       <span className="grid size-9 shrink-0 place-items-center">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
         <span className="block text-xs text-muted">{sub}</span>
       </span>
-      <span className={`grid size-5 shrink-0 place-items-center rounded-full border ${on ? "border-iris bg-iris text-ink-950" : "border-white/20"}`}>{on && <Check className="size-3" strokeWidth={3.5} />}</span>
+      <span className={`grid size-5 shrink-0 place-items-center rounded-full border ${on ? "border-iris bg-iris text-on-accent" : "border-edge/20"}`}>{on && <Check className="size-3" strokeWidth={3.5} />}</span>
     </button>
   );
 }
 
 function Toggle({ on, onChange, icon, title, sub }: { on: boolean; onChange: (v: boolean) => void; icon: React.ReactNode; title: string; sub: string }) {
   return (
-    <button onClick={() => onChange(!on)} className={`flex w-full items-start gap-3.5 rounded-2xl border p-4 text-left transition-all ${on ? "border-claude/40 bg-claude/[0.07]" : "border-white/[0.09] bg-white/[0.02]"}`} role="switch" aria-checked={on}>
+    <button onClick={() => onChange(!on)} className={`flex w-full items-start gap-3.5 rounded-2xl border p-4 text-left transition-all ${on ? "border-claude/50 bg-claude/[0.07]" : "border-edge/15 bg-ink-900"}`} role="switch" aria-checked={on}>
       <span className={on ? "text-claude" : "text-muted"}>{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
         <span className="mt-0.5 block text-xs leading-snug text-muted">{sub}</span>
       </span>
-      <span className={`relative mt-0.5 h-6 w-10 shrink-0 rounded-full transition-colors ${on ? "bg-claude" : "bg-white/15"}`}>
+      <span className={`relative mt-0.5 h-6 w-10 shrink-0 rounded-full transition-colors ${on ? "bg-claude" : "bg-edge/20"}`}>
         <motion.span className="absolute top-0.5 size-5 rounded-full bg-white shadow" animate={{ left: on ? 18 : 2 }} transition={{ type: "spring", stiffness: 500, damping: 30 }} />
       </span>
     </button>
@@ -794,7 +793,7 @@ function PeoplePicker({
 
   const chip = (on: boolean) =>
     `flex h-11 items-center rounded-full border text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris/70 ${
-      on ? "border-iris/60 bg-iris/10 text-fg" : "border-white/10 bg-white/[0.03] text-soft hover:bg-white/[0.07] hover:text-fg"
+      on ? "border-iris bg-iris/[0.08] text-fg ring-1 ring-iris" : "border-edge/15 bg-ink-900 text-soft hover:border-edge/30 hover:text-fg"
     }`;
 
   return (
@@ -857,7 +856,7 @@ function TimeField({ label, hint, value, presets, onChange }: { label: string; h
       </div>
       <input
         type="datetime-local"
-        className="input num [color-scheme:dark]"
+        className="input num"
         value={toLocalInput(value)}
         onChange={(e) => {
           const t = new Date(e.target.value).getTime();
@@ -871,13 +870,18 @@ function TimeField({ label, hint, value, presets, onChange }: { label: string; h
 
 function Summary({ items }: { items: [string, string][] }) {
   return (
-    <dl className="surface divide-y divide-white/[0.06] text-sm">
-      {items.map(([k, v]) => (
-        <div key={k} className="flex justify-between gap-4 px-4 py-2.5">
-          <dt className="shrink-0 text-muted">{k}</dt>
-          <dd className="truncate text-right font-medium">{v}</dd>
-        </div>
-      ))}
-    </dl>
+    // The slip you're about to post, written out.
+    <div className="slip text-sm">
+      <span aria-hidden className="absolute inset-x-0 top-0 h-1.5 bg-iris" />
+      <p className="display px-4 pb-1 pt-5 text-[1.35rem]">Your slip</p>
+      <dl className="divide-y divide-dashed divide-edge/15">
+        {items.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4 px-4 py-2.5">
+            <dt className="shrink-0 text-muted">{k}</dt>
+            <dd className="truncate text-right font-semibold">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

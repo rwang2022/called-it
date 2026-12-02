@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <h1 className="display mb-8 text-[3.4rem] leading-[0.95] sm:text-6xl">
         Privacy<span className="text-gold">.</span>
       </h1>
-      <div className="space-y-5 leading-relaxed text-soft [&_h2]:mt-12 [&_h2]:border-t [&_h2]:border-white/[0.08] [&_h2]:pt-8 [&_h2]:font-display [&_h2]:text-[1.75rem] [&_h2]:font-normal [&_h2]:leading-tight [&_h2]:tracking-[-0.015em] [&_h2]:text-fg">
+      <div className="space-y-5 leading-relaxed text-soft [&_h2]:mt-12 [&_h2]:border-t [&_h2]:border-edge/[0.08] [&_h2]:pt-8 [&_h2]:font-display [&_h2]:text-[1.75rem] [&_h2]:font-normal [&_h2]:leading-tight [&_h2]:tracking-[-0.015em] [&_h2]:text-fg">
         <p>{APP_NAME} is a small app for friends to make bets and predictions with each other. Here is exactly what it does with your data.</p>
         <h2>What we store</h2>
         <p>

@@ -4,16 +4,16 @@ import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "rea
 import { signedMoney } from "@/lib/format";
 
 /*
- * Single-series charts on the dark card surface (#12151c). The series colour
- * (iris #8e7dff) is validated: lightness band, chroma floor, ≥3:1 contrast.
+ * Single-series charts on the card surface (ink-900). The series colour is the
+ * theme's pen ink (iris), validated per theme: lightness band, chroma floor, ≥3:1 contrast.
  * Text always uses ink tokens, never the series colour. Hairline grid, 2px lines,
  * ≥8px markers with a 2px surface ring, hit targets ≥24px, and a table fallback.
  */
-const SERIES = "#8e7dff";
-const SURFACE = "#12151c";
-const GRID = "rgb(255 255 255 / .07)";
-const AXIS = "rgb(255 255 255 / .16)";
-const INK_MUTED = "#959cae";
+const SERIES = "var(--color-iris)";
+const SURFACE = "var(--color-ink-900)";
+const GRID = "color-mix(in oklab, var(--color-edge) 8%, transparent)";
+const AXIS = "color-mix(in oklab, var(--color-edge) 18%, transparent)";
+const INK_MUTED = "var(--color-muted)";
 
 /** Rendered width of a container, kept in state via ResizeObserver (no ref reads during render). */
 function useWidth(ref: RefObject<HTMLElement | null>, fallback: number) {
@@ -36,7 +36,7 @@ function Tooltip({ tip, width }: { tip: Tip; width: number }) {
   return (
     <div
       role="status"
-      className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-xl border border-white/10 bg-ink-800/95 px-3 py-2 text-xs shadow-xl backdrop-blur"
+      className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-xl border border-edge/10 bg-ink-800/95 px-3 py-2 text-xs shadow-xl backdrop-blur"
       style={{ left, top: tip.y - 10 }}
     >
       {tip.lines.map(([value, label], i) => (
@@ -86,7 +86,7 @@ export function CalibrationChart({ buckets }: { buckets: Bucket[] }) {
         ))}
         <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke={AXIS} />
         {/* perfect calibration reference */}
-        <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke="rgb(255 255 255 / .22)" strokeWidth={1} />
+        <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke="color-mix(in oklab, var(--color-edge) 24%, transparent)" strokeWidth={1} />
         <text x={x(0.97)} y={y(0.97) + 14} textAnchor="end" fontSize="10" fill={INK_MUTED}>
           perfectly calibrated
         </text>
@@ -221,7 +221,7 @@ export function PnlChart({ points, tz }: { points: { t: number; v: number }[]; t
         <circle cx={x(last.t)} cy={y(last.v)} r={4.5} fill={SERIES} stroke={SURFACE} strokeWidth={2} />
         {h && (
           <>
-            <line x1={x(h.t)} x2={x(h.t)} y1={pad.t} y2={H - pad.b} stroke="rgb(255 255 255 / .25)" />
+            <line x1={x(h.t)} x2={x(h.t)} y1={pad.t} y2={H - pad.b} stroke="color-mix(in oklab, var(--color-edge) 28%, transparent)" />
             <circle cx={x(h.t)} cy={y(h.v)} r={5} fill={SERIES} stroke={SURFACE} strokeWidth={2} />
           </>
         )}
@@ -267,7 +267,7 @@ export function CategoryBars({ rows }: { rows: { label: string; value: number; n
             onBlur={() => setTip(null)}
           >
             <span className="truncate text-sm text-soft">{r.label}</span>
-            <span className="relative h-3 rounded-r-[4px] bg-white/[0.05]">
+            <span className="relative h-3 rounded-r-[4px] bg-edge/[0.05]">
               <span
                 className="absolute inset-y-0 left-0 origin-left animate-grow rounded-r-[4px] transition-[filter] group-hover:brightness-125"
                 style={{ width: `${r.value * 100}%`, background: SERIES }}
@@ -297,9 +297,9 @@ export function Sparkline({ points, width = 96, height = 28 }: { points: { t: nu
   const last = points[points.length - 1];
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden className="overflow-visible">
-      <line x1={0} x2={width} y1={y(0)} y2={y(0)} stroke="rgb(255 255 255 / .1)" />
-      <path d={d} fill="none" stroke="#5f6678" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={x(last.t)} cy={y(last.v)} r={3} fill={last.v >= 0 ? "#34d399" : "#fb7185"} stroke={SURFACE} strokeWidth={1.5} />
+      <line x1={0} x2={width} y1={y(0)} y2={y(0)} stroke="color-mix(in oklab, var(--color-edge) 12%, transparent)" />
+      <path d={d} fill="none" stroke="var(--color-faint)" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={x(last.t)} cy={y(last.v)} r={3} fill={last.v >= 0 ? "var(--color-yes)" : "var(--color-no)"} stroke={SURFACE} strokeWidth={1.5} />
     </svg>
   );
 }

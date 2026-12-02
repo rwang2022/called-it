@@ -7,11 +7,11 @@ import { Countdown } from "./ui/countdown";
 import { smartQuotes } from "@/lib/ticket-art";
 
 const META = {
-  judge: { label: "Make the call", icon: Gavel, color: "#fbbf24" },
-  claude_fallback: { label: "Claude couldn't call it — you can", icon: Gavel, color: "#e8845f" },
-  review: { label: "Confirm or dispute the call", icon: Hourglass, color: "#5ccbff" },
-  vote: { label: "Vote on the dispute", icon: Vote, color: "#fb7185" },
-  challenge: { label: "You've been challenged", icon: Swords, color: "#8e7dff" },
+  judge: { label: "Make the call", icon: Gavel, color: "var(--color-gold)" },
+  claude_fallback: { label: "Claude couldn't call it — you can", icon: Gavel, color: "var(--color-claude)" },
+  review: { label: "Confirm or dispute the call", icon: Hourglass, color: "var(--color-sky)" },
+  vote: { label: "Vote on the dispute", icon: Vote, color: "var(--color-no)" },
+  challenge: { label: "You've been challenged", icon: Swords, color: "var(--color-iris)" },
 } as const;
 
 export type PaymentAttention = {
@@ -23,25 +23,25 @@ export type PaymentAttention = {
 
 export function AttentionList({ items, payments = [], now }: { items: AttentionItem[]; payments?: PaymentAttention[]; now: number }) {
   return (
-    <div className="surface divide-y divide-white/[0.06] overflow-hidden">
+    <div className="surface divide-y divide-edge/10 overflow-hidden">
       {items.map(({ kind, bet }) => {
         const m = META[kind];
         const Icon = m.icon;
         const deadline = kind === "review" ? bet.reviewDeadline : kind === "vote" ? bet.voteDeadline : kind === "challenge" ? bet.closesAt : null;
         return (
-          <Link key={`${kind}-${bet.id}`} href={`/bets/${bet.id}`} className="flex items-center gap-3.5 p-4 transition-colors hover:bg-white/[0.03]">
+          <Link key={`${kind}-${bet.id}`} href={`/bets/${bet.id}`} className="flex items-center gap-3.5 p-4 transition-colors hover:bg-edge/[0.03]">
             <span
-              className="grid size-10 shrink-0 place-items-center rounded-xl"
-              style={{ background: `color-mix(in oklab, ${m.color} 14%, transparent)`, color: m.color }}
+              className="grid size-10 shrink-0 place-items-center rounded-full"
+              style={{ background: `color-mix(in oklab, ${m.color} 13%, transparent)`, color: m.color }}
             >
               {kind === "claude_fallback" ? <span className="inline-block size-5 shrink-0"><ClaudeGlyph /></span> : <Icon className="size-5" />}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[0.66rem] font-semibold uppercase tracking-[0.16em]" style={{ color: m.color }}>
+              <p className="text-[0.8rem] font-semibold" style={{ color: m.color }}>
                 {m.label}
                 {kind === "challenge" && <> by {firstName(bet.creator.name)}</>}
               </p>
-              <p className="display truncate text-[1.25rem] leading-snug text-fg">{smartQuotes(bet.title)}</p>
+              <p className="display mt-0.5 truncate text-[1.35rem] leading-tight text-fg">{smartQuotes(bet.title)}</p>
             </div>
             {deadline && (
               <span className="hidden text-xs text-muted sm:block">
@@ -53,13 +53,13 @@ export function AttentionList({ items, payments = [], now }: { items: AttentionI
         );
       })}
       {payments.map((p) => (
-        <Link key={p.id} href={`/g/${p.groupId}/ledger`} className="flex items-center gap-3.5 p-4 transition-colors hover:bg-white/[0.03]">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-yes/15 text-yes">
+        <Link key={p.id} href={`/g/${p.groupId}/ledger`} className="flex items-center gap-3.5 p-4 transition-colors hover:bg-edge/[0.03]">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-yes/15 text-yes">
             <HandCoins className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[0.66rem] font-semibold uppercase tracking-[0.16em] text-yes">Confirm a payment</p>
-            <p className="display truncate text-[1.25rem] leading-snug">
+            <p className="text-[0.8rem] font-semibold text-yes">Confirm a payment</p>
+            <p className="display mt-0.5 truncate text-[1.35rem] leading-tight">
               {firstName(p.fromName)} says they paid you {money(p.amountCents)}
             </p>
           </div>
