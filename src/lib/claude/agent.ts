@@ -3,7 +3,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { Source } from "../db/schema";
 
-export const CLAUDE_MODEL = "claude-opus-5-5";
+/**
+ * Sonnet keeps the API bill low while still researching well. Set CLAUDE_MODEL
+ * (for example "claude-opus-5-5") to trade cost for a stronger forecaster.
+ */
+export const CLAUDE_MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
 
 /** Dev-only stand-in so the full Claude flow can be exercised without an API key. */
 const mockMode = () => process.env.NODE_ENV === "development" && process.env.CLAUDE_MOCK === "1";
@@ -53,7 +57,7 @@ const sourcesSchema = {
   },
 } as const;
 
-const webSearch = { type: "web_search_20260209", name: "web_search", max_uses: 6 } as const;
+const webSearch = { type: "web_search_20260209", name: "web_search", max_uses: 3 } as const;
 
 function describe(b: BetBrief) {
   const lines = [
@@ -102,10 +106,10 @@ async function runWithSubmitTool(system: string, prompt: string, tools: Tools, s
   for (let turn = 0; turn < 5; turn++) {
     const res = await client().beta.messages.create({
       model: CLAUDE_MODEL,
-      max_tokens: 16000,
+      max_tokens: 6000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: "high" },
+      output_config: { effort: "medium" },
       system,
       tools,
       messages,

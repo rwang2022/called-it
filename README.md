@@ -9,7 +9,7 @@ Bets and predictions between friends, with honest track records, fair judging, a
 - **Settle up:** money bets roll into a per-group ledger that computes the fewest payments needed. The receiver confirms every payment. No money ever moves through the app.
 - **Notifications:** Web Push tells people when something needs them (a call to confirm, a dispute vote, a challenge, a payment to confirm, a bet they judge coming due) and when their bets settle or Claude's pick is revealed.
 
-Stack: Next.js 16 (App Router, server actions), React 19, Tailwind v4, Drizzle ORM on libSQL (SQLite file locally, Turso in production), Google OAuth via Arctic or username + password (scrypt) with hashed DB sessions, and the Anthropic SDK (Claude Opus 5.5 + web search).
+Stack: Next.js 16 (App Router, server actions), React 19, Tailwind v4, Drizzle ORM on libSQL (SQLite file locally, Turso in production), Google OAuth via Arctic or username + password (scrypt) with hashed DB sessions, and the Anthropic SDK (Claude Sonnet 5.5 + web search; set `CLAUDE_MODEL` to change).
 
 The security model, and how to report a problem, are in [SECURITY.md](SECURITY.md).
 
