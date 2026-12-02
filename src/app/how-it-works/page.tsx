@@ -6,17 +6,57 @@ import { APP_NAME } from "@/lib/brand";
 
 export const metadata = { title: "How it works", description: `The rules of ${APP_NAME}: payouts, judging, disputes and scoring.` };
 
-const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode }[] = [
+/** Worked yes/no examples for the payout rule: who bet what, and what the winner takes. */
+const PAYOUT_EXAMPLES: { bets: string; result: string; why: string }[] = [
+  { bets: "You $10 vs. a friend's $10", result: "You win $10", why: "A plain even bet." },
   {
+    bets: "You $10 vs. five friends at $10 each",
+    result: "You win $50",
+    why: "Each of the five pays you $10. Being right when everyone else is wrong pays off.",
+  },
+  {
+    bets: "You $10 vs. a friend's $50",
+    result: "You win $10",
+    why: "They only pay what you risked, and keep the other $40.",
+  },
+  {
+    bets: "Someone's 1¢ vs. your $10",
+    result: "They win 1¢",
+    why: "A tiny bet can only win a tiny amount, so nobody can snipe your $10.",
+  },
+  {
+    bets: "Ana $3 + Ben $7 vs. your $50",
+    result: "They win $10 between them",
+    why: "You pay at most what their side risked ($10). They split it by stake: Ana $3, Ben $7.",
+  },
+];
+
+const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?: string; extra?: React.ReactNode }[] = [
+  {
+    id: "payouts",
     icon: <Wallet className="size-5" />,
-    title: "Payouts: split the pot, at fair odds",
+    title: "Payouts: nobody pays you more than you risked",
     body: (
       <>
-        Everyone on the winning side splits the losing side&apos;s pot in proportion to what they staked, but nobody can win more than
-        fair odds allow: your own stake on a yes/no bet, or up to (options − 1)× your stake on multiple choice. So $1 against
-        someone&apos;s $10 wins $1, not $10, and the losing money nobody could claim goes back to whoever staked it. If nobody took the
-        other side, everyone gets their stake back.
+        When a bet settles, <b>each person who lost pays the winners at most what the winners risked</b>, and keeps the rest. The winners
+        split what&apos;s paid in proportion to their stakes. So the more people you beat, the more you win, but a tiny bet can&apos;t take
+        a big pot. On multiple choice it&apos;s harder to be right, so each loser pays up to (options − 1)× instead: 2× with three options,
+        3× with four. If nobody took the other side, everyone gets their stake back.
       </>
+    ),
+    extra: (
+      <div className="mt-5">
+        <p className="eyebrow mb-2">Yes/no examples, where the first side wins</p>
+        <ul className="divide-y divide-edge/[0.08] border-y border-edge/[0.08]">
+          {PAYOUT_EXAMPLES.map((e) => (
+            <li key={e.bets} className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <span className="text-[0.95rem] text-soft">{e.bets}</span>
+              <span className="num font-semibold text-yes sm:text-right">{e.result}</span>
+              <span className="text-sm text-muted sm:col-span-2">{e.why}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     ),
   },
   {
@@ -128,7 +168,8 @@ export default function HowItWorks() {
         {RULES.map((r, i) => (
           <li
             key={r.title}
-            className="grid animate-rise gap-x-8 gap-y-3 border-b border-edge/[0.08] py-8 sm:grid-cols-[6.5rem_minmax(0,1fr)]"
+            id={r.id}
+            className="grid scroll-mt-6 animate-rise gap-x-8 gap-y-3 border-b border-edge/[0.08] py-8 sm:grid-cols-[6.5rem_minmax(0,1fr)]"
             style={{ animationDelay: `${i * 50}ms` }}
           >
             <div className="flex items-center gap-3 pt-1.5 sm:flex-col sm:items-start sm:gap-4">
@@ -138,6 +179,7 @@ export default function HowItWorks() {
             <div>
               <h2 className="display text-[1.85rem] leading-[1.1]">{r.title}</h2>
               <p className="mt-3 text-[0.97rem] leading-relaxed text-muted [&_b]:font-semibold [&_b]:text-fg">{r.body}</p>
+              {r.extra}
             </div>
           </li>
         ))}

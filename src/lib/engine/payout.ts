@@ -46,23 +46,33 @@ const stable = (ps: PayoutPosition[]) =>
   [...ps].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
 
 /**
- * The most a winner can take, as a multiple of their own stake: what a fair bet
- * at even odds across the options would pay. 1× on yes/no, 4× on a 5-option bet.
- * Without this, $1 against someone's $10 would win all $10.
+ * The most any one loser pays a winner, as a multiple of the winner's stake: what
+ * a fair bet at even odds across the options would pay. 1× on yes/no, 4× on a
+ * 5-option bet. Without it, $1 against someone's $10 would win all $10.
  */
 export const maxWinMultiple = (optionCount: number) => Math.max(1, optionCount - 1);
+
+/**
+ * The per-person cap: each loser pays the winning side at most
+ * `maxWinMultiple` × what that side staked. "Nobody pays you more than you
+ * risked", applied to each person you beat, so beating more people pays more
+ * but a tiny stake still only wins a tiny amount.
+ */
+export const lossTo = (loserStake: number, winPool: number, optionCount: number) =>
+  Math.min(loserStake, winPool * maxWinMultiple(optionCount));
 
 /**
  * Pari-mutuel settlement for yes/no and multiple-choice bets, and the
  * "whoever fails pays whoever succeeds" rule for challenges.
  *
- * Winners split the losing pot in proportion to their stakes, but each can win
- * at most `maxWinMultiple` × their stake; losing money nobody could claim is
- * refunded, pro-rata, to the people who staked it.
+ * Each loser pays the winning side at most `maxWinMultiple` × the winning side's
+ * stake (`lossTo`) and keeps the rest; winners split what's paid in proportion
+ * to their stakes. So no winner takes more than `maxWinMultiple` × their stake
+ * from any one person.
  *
  * Invariants (tested): nets sum to zero; nobody loses more than they staked;
- * nobody wins more than the cap; zero-stake positions (Claude, bragging-rights
- * bets) never move money.
+ * nobody takes more than the cap from any one loser; zero-stake positions
+ * (Claude, bragging-rights bets) never move money.
  */
 export function computePayouts(
   kind: BetKind,
@@ -111,12 +121,11 @@ export function computePayouts(
     return ps.map((p) => base(p, p.optionId === outcome.optionId ? "win" : "loss"));
   }
 
-  // Only as much losing money changes hands as the winners could claim between them.
-  const matched = Math.min(losePool, winPool * maxWinMultiple(optionCount));
-  const won = distribute(matched, winners.map((p) => p.amountCents));
-  const lost = distribute(matched, losers.map((p) => p.amountCents));
+  // Each loser pays at most the cap against the winning side; the rest stays theirs.
+  const losses = new Map(losers.map((p) => [p.id, lossTo(p.amountCents, winPool, optionCount)]));
+  const paid = [...losses.values()].reduce((a, b) => a + b, 0);
+  const won = distribute(paid, winners.map((p) => p.amountCents));
   const winnings = new Map(winners.map((p, i) => [p.id, won[i]]));
-  const losses = new Map(losers.map((p, i) => [p.id, lost[i]]));
   return ps.map((p) =>
     p.optionId === outcome.optionId
       ? base(p, "win", winnings.get(p.id)!)
@@ -130,17 +139,21 @@ export function poolStats(
   positions: { optionId: string | null; amountCents: number }[],
 ) {
   const total = positions.reduce((a, p) => a + p.amountCents, 0);
-  const cap = maxWinMultiple(options.length);
   return options.map((o) => {
     const backers = positions.filter((p) => p.optionId === o.id);
     const pool = backers.reduce((a, p) => a + p.amountCents, 0);
+    const paid = positions
+      .filter((p) => p.optionId !== null && p.optionId !== o.id)
+      .reduce((a, p) => a + lossTo(p.amountCents, pool, options.length), 0);
     return {
       optionId: o.id,
       pool,
       count: backers.length,
       share: total > 0 ? pool / total : backers.length / Math.max(1, positions.length),
-      /** Gross return per $1 staked (includes the stake, capped at fair odds). null when nobody is on it yet. */
-      multiplier: pool > 0 ? 1 + Math.min((total - pool) / pool, cap) : null,
+      /** Gross return per $1 staked (includes the stake, after the per-person cap). null when nobody is on it yet. */
+      multiplier: pool > 0 ? 1 + paid / pool : null,
+      /** Each backer's stake on this option, for "what if I join" estimates. */
+      stakes: backers.map((p) => p.amountCents),
     };
   });
 }

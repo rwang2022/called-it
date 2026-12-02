@@ -444,7 +444,7 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
                   <>
                     {kind !== "challenge" && (
                       <div className="grid grid-cols-2 gap-3">
-                        <Choice on={customStakes} onClick={() => setCustomStakes(true)} title="Pick your own" sub="Bet what you like. Winners split the pot, up to fair odds." />
+                        <Choice on={customStakes} onClick={() => setCustomStakes(true)} title="Pick your own" sub="Bet what you like. Nobody pays you more than you risked." />
                         <Choice on={!customStakes} onClick={() => setCustomStakes(false)} title="Same for everyone" sub="Everyone puts in the same amount." />
                       </div>
                     )}

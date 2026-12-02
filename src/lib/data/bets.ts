@@ -36,6 +36,8 @@ export type OptionVM = {
   share: number;
   count: number;
   multiplier: number | null;
+  /** Stakes on this option, one per backer (amounts only). */
+  stakes: number[];
   crowd: number | null;
   backers: MiniUser[];
 };
@@ -194,6 +196,7 @@ export async function hydrateBets(rows: Bet[], viewerId: string, now = Date.now(
         share: stats[i].share,
         count: stats[i].count,
         multiplier: stats[i].multiplier,
+        stakes: stats[i].stakes,
         crowd: crowd?.get(o.id) ?? null,
         backers: visible.filter((p) => p.optionId === o.id).map((p) => p.user),
       })),

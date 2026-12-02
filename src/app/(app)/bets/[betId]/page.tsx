@@ -482,8 +482,11 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
       </div>
       {money_ && (
         <p className="hint mt-4">
-          Winners split the losing side&apos;s pot in proportion to their stakes, capped at fair odds (1× your stake on yes/no, up to
-          options − 1× on multiple choice). The × shows what $1 on that side returns if it wins, at current stakes.
+          Each person on the losing side pays the winners at most what the winners risked (on multiple choice, up to options − 1× that),
+          and winners split it by stake. The × shows what $1 on that side returns if it wins, at current stakes.{" "}
+          <a href="/how-it-works#payouts" className="underline underline-offset-2 hover:text-fg">
+            See examples
+          </a>
         </p>
       )}
     </section>
@@ -938,7 +941,7 @@ function ActionPanel({
             stakeMode: bet.stakeMode,
             stakeCents: bet.stakeCents,
             customStakes: bet.customStakes,
-            options: bet.options.map((o) => ({ id: o.id, label: o.label, pool: o.pool, count: o.count })),
+            options: bet.options.map((o) => ({ id: o.id, label: o.label, pool: o.pool, count: o.count, stakes: o.stakes })),
             subjectIsViewer: bet.subject?.id === userId,
             subjectSide: bet.subjectSide,
             opponentTaskSuggestion: bet.challengeOpponent?.id === userId ? bet.challengeOpponentTask : null,

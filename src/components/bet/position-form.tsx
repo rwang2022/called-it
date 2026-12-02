@@ -1,5 +1,6 @@
 "use client";
 
+import { lossTo } from "@/lib/engine/payout";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Lock, LogOut } from "lucide-react";
 import { takePosition, withdrawPosition } from "@/lib/actions/bets";
@@ -16,7 +17,7 @@ export type PositionFormBet = {
   stakeMode: "money" | "bragging";
   stakeCents: number;
   customStakes: boolean;
-  options: { id: string; label: string; pool: number; count: number }[];
+  options: { id: string; label: string; pool: number; count: number; stakes: number[] }[];
   subjectIsViewer: boolean;
   /** Option index the subject must back; null = either side (unscored). */
   subjectSide: number | null;
@@ -56,30 +57,42 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
   const amount = !money_ ? 0 : bet.customStakes ? (parseDollars(amountText) ?? 0) : bet.stakeCents;
   const minConf = bet.kind === "binary" ? 50 : 1;
 
-  // Estimated profit if this pick wins, at the current pool: a pro-rata share of
-  // the losing pot, capped at fair odds (see maxWinMultiple in engine/payout.ts).
+  // Everyone else's stakes per option, with my current position taken out.
+  const othersStakes = useMemo(
+    () =>
+      bet.options.map((o) => {
+        const s = [...o.stakes];
+        if (mine && mine.optionId === o.id) {
+          const i = s.indexOf(mine.amountCents);
+          if (i >= 0) s.splice(i, 1);
+        }
+        return { id: o.id, stakes: s };
+      }),
+    [bet.options, mine],
+  );
+
+  // Estimated profit if this pick wins, at current stakes: each person on the
+  // other side pays at most the per-person cap (lossTo in engine/payout.ts), and
+  // my side splits that in proportion to stakes.
   const estimate = useMemo(() => {
     if (!money_ || bet.kind === "challenge" || !optionId) return null;
-    const pools = bet.options.map((o) => ({
-      id: o.id,
-      pool: o.pool - (mine && mine.optionId === o.id ? mine.amountCents : 0),
-    }));
-    const mineOn = pools.find((p) => p.id === optionId)!.pool + amount;
-    const others = pools.filter((p) => p.id !== optionId).reduce((a, p) => a + p.pool, 0);
-    if (mineOn <= 0) return null;
-    const matched = Math.min(others, mineOn * Math.max(1, bet.options.length - 1));
-    return Math.floor((amount * matched) / mineOn);
-  }, [money_, bet.kind, bet.options, optionId, amount, mine]);
+    const mySide = othersStakes.find((o) => o.id === optionId)!.stakes.reduce((a, b) => a + b, 0) + amount;
+    if (mySide <= 0) return null;
+    const paid = othersStakes
+      .filter((o) => o.id !== optionId)
+      .flatMap((o) => o.stakes)
+      .reduce((a, s) => a + lossTo(s, mySide, bet.options.length), 0);
+    return Math.floor((amount * paid) / mySide);
+  }, [money_, bet.kind, bet.options.length, othersStakes, optionId, amount]);
 
   // Yes/no: how much of your stake the other side has matched (the most you can lose).
   // The rest comes back to you whatever happens, unless more people take the other side.
   const matched = useMemo(() => {
     if (!money_ || bet.kind !== "binary" || !optionId || amount <= 0) return null;
-    const pools = bet.options.map((o) => ({ id: o.id, pool: o.pool - (mine && mine.optionId === o.id ? mine.amountCents : 0) }));
-    const mineOn = pools.find((p) => p.id === optionId)!.pool + amount;
-    const others = pools.filter((p) => p.id !== optionId).reduce((a, p) => a + p.pool, 0);
-    return Math.min(amount, Math.floor((amount * others) / mineOn));
-  }, [money_, bet.kind, bet.options, optionId, amount, mine]);
+    // If the other side wins, I pay at most their side's total (the per-person cap, 1× on yes/no).
+    const otherSide = othersStakes.filter((o) => o.id !== optionId).flatMap((o) => o.stakes).reduce((a, b) => a + b, 0);
+    return lossTo(amount, otherSide, 2);
+  }, [money_, bet.kind, othersStakes, optionId, amount]);
 
   const sideDone = bet.kind === "challenge" ? task.trim().length > 0 : Boolean(optionId);
   const stakeDone = !money_ || !bet.customStakes || bet.kind === "challenge" || (amount >= 100 && amount <= 1_000_000);
@@ -290,7 +303,12 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
         )}
       </div>
       {money_ && bet.customStakes && bet.kind !== "challenge" && (
-        <p className="hint text-center">Winners split the losers&apos; pot in proportion to their stakes, up to fair odds.</p>
+        <p className="hint text-center">
+          Nobody pays you more than you risked, so the more people you beat, the more you win.{" "}
+          <a href="/how-it-works#payouts" className="underline underline-offset-2 hover:text-fg">
+            Examples
+          </a>
+        </p>
       )}
     </div>
   );

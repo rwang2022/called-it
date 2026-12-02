@@ -51,14 +51,35 @@ describe("distribute", () => {
 });
 
 describe("computePayouts — pari-mutuel", () => {
-  it("1 vs 2 on yes/no: the lone winner wins at most their own stake; the rest is refunded", () => {
+  it("1 vs 2 at equal stakes: the lone winner beats both and collects from each", () => {
     const r = computePayouts("binary", [pos("a", "sam", "yes", 2000), pos("b", "alex", "no", 2000), pos("c", "jo", "no", 2000)], {
       type: "option",
       optionId: "yes",
     });
-    expect(r.find((x) => x.userId === "sam")!.netCents).toBe(2000);
-    expect(r.find((x) => x.userId === "alex")!.netCents).toBe(-1000);
-    expect(r.find((x) => x.userId === "jo")!.netCents).toBe(-1000);
+    expect(r.find((x) => x.userId === "sam")!.netCents).toBe(4000);
+    expect(r.find((x) => x.userId === "alex")!.netCents).toBe(-2000);
+    expect(r.find((x) => x.userId === "jo")!.netCents).toBe(-2000);
+    expect(sum(r)).toBe(0);
+  });
+  it("$10 against five friends at $10 wins $50", () => {
+    const ps = [pos("a", "me", "no", 1000), ...[1, 2, 3, 4, 5].map((i) => pos(`f${i}`, `f${i}`, "yes", 1000))];
+    const r = computePayouts("binary", ps, { type: "option", optionId: "no" });
+    expect(r.find((x) => x.userId === "me")!.netCents).toBe(5000);
+    expect(sum(r)).toBe(0);
+  });
+  it("$10 against a friend's $50 wins $10; they keep the other $40", () => {
+    const r = computePayouts("binary", [pos("a", "me", "no", 1000), pos("b", "big", "yes", 5000)], { type: "option", optionId: "no" });
+    expect(r.find((x) => x.userId === "me")!.netCents).toBe(1000);
+    expect(r.find((x) => x.userId === "big")!.netCents).toBe(-1000);
+  });
+  it("nobody takes more than the cap from any one loser", () => {
+    const ps = [pos("a", "w1", "yes", 300), pos("b", "w2", "yes", 700), pos("c", "l1", "no", 5000), pos("d", "l2", "no", 200)];
+    const r = computePayouts("binary", ps, { type: "option", optionId: "yes" });
+    // Winning side staked $10: l1 pays $10 (not $50), l2 pays all $2.
+    expect(r.find((x) => x.userId === "l1")!.netCents).toBe(-1000);
+    expect(r.find((x) => x.userId === "l2")!.netCents).toBe(-200);
+    expect(r.find((x) => x.userId === "w1")!.netCents).toBe(360);
+    expect(r.find((x) => x.userId === "w2")!.netCents).toBe(840);
     expect(sum(r)).toBe(0);
   });
   it("a $1 bet can't take someone's whole $10", () => {
@@ -69,7 +90,8 @@ describe("computePayouts — pari-mutuel", () => {
   it("multiple choice: an underdog can win up to (options − 1)× their stake", () => {
     const ps = [pos("a", "dog", "x", 100), pos("b", "u2", "y", 1000), pos("c", "u3", "z", 1000), pos("d", "u4", "w", 1000), pos("e", "u5", "v", 1000)];
     const r = computePayouts("multi", ps, { type: "option", optionId: "x" }, 5);
-    expect(r.find((x) => x.userId === "dog")!.netCents).toBe(400);
+    // Each of the four losers pays at most 4× the dog's $1.
+    expect(r.find((x) => x.userId === "dog")!.netCents).toBe(1600);
     expect(sum(r)).toBe(0);
     for (const x of r) expect(x.netCents).toBeGreaterThanOrEqual(-x.stakedCents);
   });
