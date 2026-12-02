@@ -12,6 +12,7 @@ import { useAction } from "../ui/use-action";
 import { FieldLabel, SidePicker } from "../ui/form-bits";
 import { optionColor } from "../bet/palette";
 import { MIN_OPEN_MS } from "@/lib/engine/rating";
+import { minConfidence } from "@/lib/engine/rules";
 
 type Member = { id: string; name: string; image: string | null };
 type G = { id: string; name: string; hue: number; members: Member[] };
@@ -105,6 +106,8 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
   const optionLabels = useMemo(() => (kind === "binary" ? ["Yes", "No"] : options.map((o) => o.trim())), [kind, options]);
   const subjectIsMe = subjectId === me.id;
   // An assigned side past the end of the options (they were edited) falls back to the first.
+  // Your pick is at least as likely as the average option: 50% on yes/no, 34% with three.
+  const minConf = minConfidence(kind ?? "binary", optionLabels.filter(Boolean).length);
   const effectiveSide = subjectSide !== null && subjectSide >= optionLabels.length ? 0 : subjectSide;
   const effectivePublic = kind !== "challenge" && isPublic;
   const claudeJudgeAllowed = effectivePublic && claudeOn;
@@ -180,7 +183,7 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
           ? {
               optionIndex: kind === "challenge" ? null : myOption,
               amountCents: myAmount,
-              confidence: kind === "binary" ? Math.max(50, confidence) : confidence,
+              confidence: Math.max(minConf, confidence),
               note: note.trim() || null,
               task: kind === "challenge" ? myTask.trim() : null,
             }
@@ -603,16 +606,16 @@ export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: 
                     <div>
                       <div className="mb-1 flex items-baseline justify-between">
                         <span className="label mb-0">{kind === "challenge" ? "Chance you'll pull it off" : "How sure are you?"}</span>
-                        <span className="display num text-[2.2rem] leading-none text-iris">{kind === "binary" ? Math.max(50, confidence) : confidence}%</span>
+                        <span className="display num text-[2.2rem] leading-none text-iris">{Math.max(minConf, confidence)}%</span>
                       </div>
                       <input
                         type="range"
                         className="range"
-                        min={kind === "binary" ? 50 : 1}
+                        min={minConf}
                         max={99}
-                        value={kind === "binary" ? Math.max(50, confidence) : confidence}
+                        value={Math.max(minConf, confidence)}
                         onChange={(e) => setConfidence(Number(e.target.value))}
-                        style={{ ["--pct" as string]: `${(((kind === "binary" ? Math.max(50, confidence) : confidence) - (kind === "binary" ? 50 : 1)) / (kind === "binary" ? 49 : 98)) * 100}%` }}
+                        style={{ ["--pct" as string]: `${((Math.max(minConf, confidence) - minConf) / Math.max(1, 99 - minConf)) * 100}%` }}
                       />
                       <p className="hint">Your confidence feeds your forecasting score. Calibration beats bravado.</p>
                     </div>

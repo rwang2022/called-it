@@ -1,6 +1,7 @@
 "use client";
 
 import { lossTo } from "@/lib/engine/payout";
+import { minConfidence } from "@/lib/engine/rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Lock, LogOut } from "lucide-react";
 import { takePosition, withdrawPosition } from "@/lib/actions/bets";
@@ -55,7 +56,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
 
   const money_ = bet.stakeMode === "money";
   const amount = !money_ ? 0 : bet.customStakes ? (parseDollars(amountText) ?? 0) : bet.stakeCents;
-  const minConf = bet.kind === "binary" ? 50 : 1;
+  const minConf = minConfidence(bet.kind, bet.options.length);
 
   // Everyone else's stakes per option, with my current position taken out.
   const othersStakes = useMemo(

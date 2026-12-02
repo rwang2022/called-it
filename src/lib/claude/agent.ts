@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { Source } from "../db/schema";
+import { clampConfidence } from "../engine/rules";
 
 /**
  * Sonnet keeps the API bill low while still researching well. Set CLAUDE_MODEL
@@ -134,7 +135,6 @@ async function runWithSubmitTool(system: string, prompt: string, tools: Tools, s
   throw new Error("Claude did not submit an answer");
 }
 
-const clampProb = (p: number) => Math.min(99, Math.max(1, Math.round(p)));
 const cleanSources = (s: Source[]) =>
   s.filter((x) => /^https?:\/\//.test(x.url)).slice(0, 4).map((x) => ({ title: x.title.slice(0, 160), url: x.url }));
 
@@ -177,7 +177,7 @@ export async function predictBet(b: BetBrief) {
   if (!ids.includes(parsed.option_id)) throw new Error("Claude picked an unknown option");
   return {
     optionId: parsed.option_id,
-    probability: clampProb(parsed.probability),
+    probability: clampConfidence(parsed.probability, b.options.length > 2 ? "multi" : "binary", b.options.length),
     reasoning: parsed.reasoning.trim(),
     sources: cleanSources(parsed.sources),
     usage,

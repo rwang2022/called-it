@@ -11,6 +11,21 @@ export const CLAUDE_FALLBACK_MS = 72 * HOUR;
 
 export const CLAUDE_ID = "claude";
 
+/**
+ * The lowest sureness that makes sense for a pick. You pick the option you think
+ * is most likely, so it's at least as likely as the average: 50% on yes/no, 34%
+ * with three options, 25% with four. A challenge is your chance of pulling it
+ * off, so anything from 1% goes.
+ */
+export function minConfidence(kind: "binary" | "multi" | "challenge", optionCount: number) {
+  if (kind === "challenge") return 1;
+  return Math.min(99, Math.ceil(100 / Math.max(2, optionCount)));
+}
+
+/** Keep a sureness inside [minConfidence, 99]. */
+export const clampConfidence = (c: number, kind: "binary" | "multi" | "challenge", optionCount: number) =>
+  Math.min(99, Math.max(minConfidence(kind, optionCount), Math.round(c)));
+
 export type RuleBet = {
   creatorId: string;
   judgeMode: JudgeMode;

@@ -17,6 +17,7 @@ import {
   canReview,
   canTakePosition,
   judgeOf,
+  clampConfidence,
   subjectMayPick,
   validateOutcome,
 } from "../engine/rules";
@@ -155,7 +156,7 @@ export async function createBet(input: CreateBetInput) {
         userId: user.id,
         optionId,
         amountCents: amount,
-        confidence: b.mine.confidence,
+        confidence: clampConfidence(b.mine.confidence, b.kind, optionRows.length),
         note: b.mine.note ?? null,
         task: b.kind === "challenge" ? (b.mine.task ?? null) : null,
       };
@@ -224,8 +225,10 @@ export async function takePosition(betId: string, input: z.input<typeof TakePosi
     if (!check.ok) fail(check.reason);
 
     let optionId: string | null = null;
+    let optionCount = 0;
     if (bet.kind !== "challenge") {
       const opts = await db.select().from(betOptions).where(eq(betOptions.betId, betId)).orderBy(betOptions.sortOrder);
+      optionCount = opts.length;
       const idx = opts.findIndex((o) => o.id === p.optionId);
       if (idx < 0) fail("Pick a side.");
       const sub = subjectMayPick(bet, user.id, idx);
@@ -247,7 +250,7 @@ export async function takePosition(betId: string, input: z.input<typeof TakePosi
     const values = {
       optionId,
       amountCents: amount,
-      confidence: p.confidence,
+      confidence: clampConfidence(p.confidence, bet.kind, optionCount),
       note: p.note ?? null,
       task: bet.kind === "challenge" ? (p.task ?? null) : null,
       updatedAt: new Date(),

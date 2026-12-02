@@ -17,6 +17,8 @@ import {
   CLAUDE_ID,
   DAY,
   subjectMayPick,
+  minConfidence,
+  clampConfidence,
   HOUR,
   type RuleBet,
 } from "./rules";
@@ -302,6 +304,16 @@ describe("rules", () => {
     expect(phaseOf(bet({ status: "settled" }), now)).toBe("settled");
   });
 
+  it("sureness starts at the average option's chance", () => {
+    expect(minConfidence("binary", 2)).toBe(50);
+    expect(minConfidence("multi", 3)).toBe(34);
+    expect(minConfidence("multi", 4)).toBe(25);
+    expect(minConfidence("multi", 5)).toBe(20);
+    expect(minConfidence("challenge", 0)).toBe(1);
+    expect(clampConfidence(10, "multi", 3)).toBe(34);
+    expect(clampConfidence(100, "binary", 2)).toBe(99);
+    expect(clampConfidence(5, "challenge", 0)).toBe(5);
+  });
   it("the subject backs the side the creator assigned, or either when allowed", () => {
     expect(subjectMayPick(bet({ subjectId: "ryan", subjectSide: 1 }), "ryan", 1).ok).toBe(true);
     expect(subjectMayPick(bet({ subjectId: "ryan", subjectSide: 1 }), "ryan", 0).ok).toBe(false);
