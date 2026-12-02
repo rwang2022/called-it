@@ -589,7 +589,7 @@ function PositionRow({ bet, p }: { bet: BetVM; p: PositionVM }) {
             </span>
           )}
         </div>
-        {p.note && <p className="voice mt-1 text-[1.15rem] text-soft">“{p.note}”</p>}
+        {p.note && <p className="mt-1 text-sm leading-relaxed text-soft">“{p.note}”</p>}
       </div>
       {bet.stakeMode === "money" && <span className="num shrink-0 pt-0.5 text-sm font-semibold">{money(p.amountCents)}</span>}
     </li>
@@ -1027,7 +1027,7 @@ function Comments({
                 <p className="text-xs text-muted">
                   <span className="font-semibold text-soft">{firstName(c.user.name)}</span> · {relativeTime(c.createdAt, now)}
                 </p>
-                <p className="voice mt-0.5 whitespace-pre-line break-words text-[1.2rem]">{c.body}</p>
+                <p className="mt-0.5 whitespace-pre-line break-words text-[0.95rem] leading-relaxed">{c.body}</p>
               </div>
               {c.user.id === viewerId && <DeleteCommentButton id={c.id} />}
             </li>

@@ -337,8 +337,8 @@ select optgroup {
   }
   .display em, .display i { font-style: normal; }
 
-  /* The people's voice: what someone says, as opposed to what the slip prints.
-     Greetings, notes, trash talk, the kicker on a stub. Never for figures or controls. */
+  /* The app's spoken asides, as opposed to what the slip prints: greetings and
+     the kicker on a stub. Never for what people type (comments, notes), figures or controls. */
   .voice {
     font-family: var(--font-serif);
     font-style: italic;
