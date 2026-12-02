@@ -140,7 +140,12 @@ export function BottomNav({ userId, inbox }: { userId: string; inbox: number }) 
 
 export function MobileHeader() {
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-edge/10 bg-ink-950/90 px-4 backdrop-blur-xl lg:hidden" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+    // In the installed app the page runs under the iPhone status bar, so the bar
+    // is 3.5rem of header plus the status-bar inset (not squeezed into 3.5rem).
+    <header
+      className="sticky top-0 z-40 flex items-center justify-between border-b border-edge/10 bg-ink-950/90 px-4 backdrop-blur-xl lg:hidden"
+      style={{ paddingTop: "env(safe-area-inset-top)", height: "calc(3.5rem + env(safe-area-inset-top))" }}
+    >
       <Link href="/home">
         <Logo />
       </Link>
