@@ -4,6 +4,7 @@ import { db } from "../db";
 import {
   betOptions,
   bets,
+  commentMutes,
   comments,
   groupMembers,
   groups,
@@ -329,11 +330,13 @@ export function noticeComment(commentId: string) {
     if (!c) return [];
     const bet = await loadBet(c.betId);
     if (!bet) return [];
-    const [pickers, talkers, people] = await Promise.all([
+    const [pickers, talkers, muted, people] = await Promise.all([
       db.select({ userId: positions.userId }).from(positions).where(eq(positions.betId, bet.id)),
       db.selectDistinct({ userId: comments.userId }).from(comments).where(eq(comments.betId, bet.id)),
+      db.select({ userId: commentMutes.userId }).from(commentMutes).where(eq(commentMutes.betId, bet.id)),
       usersById([c.userId]),
     ]);
+    const quiet = new Set(muted.map((m) => m.userId));
     const judge = bet.judgeMode === "claude" ? null : judgeOf(bet);
     const ids = [
       bet.creatorId,
@@ -342,7 +345,7 @@ export function noticeComment(commentId: string) {
       bet.challengeOpponentId,
       ...pickers.map((p) => p.userId),
       ...talkers.map((t) => t.userId),
-    ].filter((x): x is string => Boolean(x));
+    ].filter((x): x is string => Boolean(x) && !quiet.has(x!));
     return notices(bet, humans(ids), "comment", copy.comment(bet, people.get(c.userId) ?? unknown, c.body));
   });
 }

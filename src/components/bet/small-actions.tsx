@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Send, Share2, Trash2, Trophy } from "lucide-react";
+import { Bell, BellOff, Check, Send, Share2, Trash2, Trophy } from "lucide-react";
 import confetti from "canvas-confetti";
-import { addComment, askClaudeToCall, cancelBet, deleteComment } from "@/lib/actions/bets";
+import { addComment, askClaudeToCall, cancelBet, deleteComment, setCommentPush } from "@/lib/actions/bets";
 import { useAction } from "../ui/use-action";
 import { ConfirmButton } from "../ui/confirm-button";
 import { useToast } from "../ui/toast";
@@ -102,6 +102,36 @@ export function CommentBox({ betId }: { betId: string }) {
         <Send className="size-4" />
       </button>
     </form>
+  );
+}
+
+/** Bell in the comments header: mute or unmute comment pushes for this bet. */
+export function CommentPushToggle({ betId, on: initial }: { betId: string; on: boolean }) {
+  const [pending, exec] = useAction();
+  const [on, setOn] = useState(initial);
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      aria-pressed={on}
+      title={on ? "Mute comment notifications for this bet" : "Turn comment notifications back on"}
+      onClick={() => {
+        const next = !on;
+        setOn(next);
+        exec(
+          async () => {
+            const r = await setCommentPush(betId, next);
+            if (!r.ok) setOn(!next);
+            return r;
+          },
+          { success: next ? "You'll get comment notifications for this bet" : "Comments on this bet are muted" },
+        );
+      }}
+      className="btn btn-ghost h-8 gap-1.5 px-2.5 text-xs font-medium text-muted hover:text-fg"
+    >
+      {on ? <Bell className="size-3.5" /> : <BellOff className="size-3.5" />}
+      {on ? "Notify me" : "Muted"}
+    </button>
   );
 }
 

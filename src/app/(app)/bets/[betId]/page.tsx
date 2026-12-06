@@ -30,11 +30,15 @@ import {
   AutoRefresh,
   CancelBetButton,
   CommentBox,
+  CommentPushToggle,
   DeleteCommentButton,
   ShareButton,
   WinConfetti,
 } from "@/components/bet/small-actions";
 import { requestNow } from "@/lib/now";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { commentMutes } from "@/lib/db/schema";
 import { HueGlow, Slip, Stamp } from "@/components/ui/slip";
 import { smartQuotes, ticketNumber } from "@/lib/ticket-art";
 
@@ -63,7 +67,11 @@ export default async function BetPage({ params, searchParams }: Props) {
   const { bet, raw, tally } = d;
   const now = requestNow();
   const tz = await viewerTimeZone();
-  const [scores, outlook] = await Promise.all([betScores(betId), bet.status === "open" ? betOutlook(betId) : null]);
+  const [scores, outlook, mute] = await Promise.all([
+    betScores(betId),
+    bet.status === "open" ? betOutlook(betId) : null,
+    db.select({ betId: commentMutes.betId }).from(commentMutes).where(and(eq(commentMutes.betId, betId), eq(commentMutes.userId, user.id))).get(),
+  ]);
   const rating = scores?.rating ?? null;
 
   const humanPositions = bet.positions.filter((p) => !p.user.isBot);
@@ -222,7 +230,7 @@ export default async function BetPage({ params, searchParams }: Props) {
             <Positions bet={bet} />
           </div>
           <div className="order-7 lg:order-none">
-            <Comments betId={bet.id} comments={d.comments} viewerId={user.id} now={now} />
+            <Comments betId={bet.id} comments={d.comments} viewerId={user.id} now={now} pushOn={!mute} />
           </div>
         </div>
 
@@ -1036,7 +1044,9 @@ function Comments({
   comments,
   viewerId,
   now,
+  pushOn,
 }: {
+  pushOn: boolean;
   betId: string;
   comments: { id: string; body: string; user: BetVM["creator"]; createdAt: number }[];
   viewerId: string;
@@ -1044,7 +1054,12 @@ function Comments({
 }) {
   return (
     <section id="comments" className="surface scroll-mt-20 p-5 sm:p-6">
-      <h2 className="mb-4 text-lg font-semibold">Trash talk {comments.length > 0 && <span className="num ml-1 text-base text-faint">{comments.length}</span>}</h2>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">
+          Trash talk {comments.length > 0 && <span className="num ml-1 text-base text-faint">{comments.length}</span>}
+        </h2>
+        <CommentPushToggle betId={betId} on={pushOn} />
+      </div>
       {comments.length > 0 && (
         <ul className="mb-5 space-y-4">
           {comments.map((c) => (

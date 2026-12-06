@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "../db";
-import { betOptions, bets, comments, groupMembers, positions, reviews, type Outcome } from "../db/schema";
+import { betOptions, bets, commentMutes, comments, groupMembers, positions, reviews, type Outcome } from "../db/schema";
 import { newId } from "../ids";
 import { isCategory } from "../categories";
 import {
@@ -379,6 +379,19 @@ export async function addComment(betId: string, body: string) {
       await db.insert(comments).values({ id, betId, userId: user.id, body: clean });
       noticeComment(id);
     });
+    refresh();
+  });
+}
+
+/** Turn comment pushes on or off for one bet (only for yourself). */
+export async function setCommentPush(betId: string, on: boolean) {
+  return run(async () => {
+    const { user } = await loadBetForMember(betId);
+    if (z.boolean().parse(on)) {
+      await db.delete(commentMutes).where(and(eq(commentMutes.betId, betId), eq(commentMutes.userId, user.id)));
+    } else {
+      await db.insert(commentMutes).values({ betId, userId: user.id }).onConflictDoNothing();
+    }
     refresh();
   });
 }

@@ -287,6 +287,21 @@ export const comments = sqliteTable(
   (t) => [index("comments_bet_idx").on(t.betId)],
 );
 
+/** People who turned off comment pushes for one bet. */
+export const commentMutes = sqliteTable(
+  "comment_mutes",
+  {
+    betId: text("bet_id")
+      .notNull()
+      .references(() => bets.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: ts("created_at").notNull().default(now),
+  },
+  (t) => [primaryKey({ columns: [t.betId, t.userId] })],
+);
+
 export type ActivityType =
   | "bet_created"
   | "position_taken"
