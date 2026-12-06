@@ -3,6 +3,8 @@ import { requireUser } from "@/lib/auth/current";
 import { myGroupIds, usersById } from "@/lib/data/common";
 import { attentionFor, liveBetsAcross, type BetVM } from "@/lib/data/bets";
 import { pendingPaymentsFor } from "@/lib/data/ledger";
+import { myRecentActivity } from "@/lib/data/activity";
+import { ActivityFeed } from "@/components/activity-feed";
 import { housekeeping } from "@/lib/server/housekeeping";
 import { AttentionList } from "@/components/attention-list";
 import { BetCard } from "@/components/bet/bet-card";
@@ -30,14 +32,18 @@ export default async function InboxPage() {
   const groupIds = await myGroupIds(user.id);
   await housekeeping(groupIds);
   const live = await liveBetsAcross(groupIds, user.id);
-  const [items, pays] = await Promise.all([attentionFor(user.id, groupIds, live), pendingPaymentsFor(user.id)]);
+  const [items, pays, recent] = await Promise.all([
+    attentionFor(user.id, groupIds, live),
+    pendingPaymentsFor(user.id),
+    myRecentActivity(user.id, groupIds),
+  ]);
   const payers = await usersById(pays.map((p) => p.fromId));
   const now = requestNow();
   // Newest first: the ones most likely to be news.
   const toJoin = live.filter((b) => joinable(b, user.id)).sort((a, b) => b.createdAt - a.createdAt);
   return (
     <div className="mx-auto max-w-2xl">
-      <PageTitle title="Inbox">Calls to make, calls to review, votes, challenges and payments waiting on you, plus bets you haven&apos;t joined yet.</PageTitle>
+      <PageTitle title="Inbox">What&apos;s waiting on you, bets you haven&apos;t joined yet, and what happened lately.</PageTitle>
       {items.length + pays.length === 0 ? (
         <EmptyState icon={<InboxIcon className="size-6" />} title="All caught up">
           Nothing needs you right now.{toJoin.length === 0 && " Go stir something up."}
@@ -59,6 +65,11 @@ export default async function InboxPage() {
           </div>
         </section>
       )}
+      <section className="mt-10">
+        <SectionHeader title="Recent" />
+        <p className="-mt-2 mb-5 text-sm text-muted">The past week on your bets and in your groups.</p>
+        <ActivityFeed rows={recent} now={now} empty="Quiet week. Nothing new on your bets." />
+      </section>
     </div>
   );
 }

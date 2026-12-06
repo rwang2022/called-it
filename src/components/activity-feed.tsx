@@ -5,7 +5,10 @@ import { Avatar } from "./ui/avatar";
 import { LogoMark } from "./ui/logo";
 import { smartQuotes } from "@/lib/ticket-art";
 
-type Row = Awaited<ReturnType<typeof recentActivity>>[number];
+type Row = Awaited<ReturnType<typeof recentActivity>>[number] & {
+  /** Your result on a settled bet, when the feed is about you. */
+  you?: { netCents: number; result: "win" | "loss" | "push" } | null;
+};
 
 function describe(r: Row) {
   const who = r.actor ? firstName(r.actor.name) : "Someone";
@@ -38,8 +41,8 @@ function describe(r: Row) {
   }
 }
 
-export function ActivityFeed({ rows, now }: { rows: Row[]; now: number }) {
-  if (rows.length === 0) return <p className="text-sm text-faint">Nothing yet. Post the first bet.</p>;
+export function ActivityFeed({ rows, now, empty = "Nothing yet. Post the first bet." }: { rows: Row[]; now: number; empty?: string }) {
+  if (rows.length === 0) return <p className="text-sm text-faint">{empty}</p>;
   return (
     <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-edge/[0.12]">
       {rows.map((r) => {
@@ -49,7 +52,10 @@ export function ActivityFeed({ rows, now }: { rows: Row[]; now: number }) {
               {r.actor ? <Avatar user={r.actor} size="sm" ring /> : <span className="block size-7 overflow-hidden rounded-full ring-2 ring-ink-900"><LogoMark className="size-7" /></span>}
             </span>
             <div className="min-w-0 pt-0.5">
-              <p className="text-[0.88rem] leading-snug text-soft [&_b]:font-semibold [&_b]:text-fg">{describe(r)}</p>
+              <p className="text-[0.88rem] leading-snug text-soft [&_b]:font-semibold [&_b]:text-fg">
+                {describe(r)}
+                {r.you && <YourResult {...r.you} />}
+              </p>
               <p className="mt-0.5 text-xs text-faint">{relativeTime(r.createdAt, now)}</p>
             </div>
           </div>
@@ -68,4 +74,17 @@ export function ActivityFeed({ rows, now }: { rows: Row[]; now: number }) {
       })}
     </ol>
   );
+}
+
+function YourResult({ netCents, result }: { netCents: number; result: "win" | "loss" | "push" }) {
+  const label =
+    netCents !== 0
+      ? `${netCents > 0 ? "You won" : "You lost"} ${money(Math.abs(netCents))}`
+      : result === "win"
+        ? "You called it"
+        : result === "loss"
+          ? "You missed"
+          : "Even";
+  const tone = result === "win" ? "text-yes border-yes/30 bg-yes/10" : result === "loss" ? "text-no border-no/30 bg-no/10" : "text-muted border-edge/10";
+  return <span className={`chip ml-1.5 h-5 px-1.5 align-middle text-[0.68rem] font-semibold ${tone}`}>{label}</span>;
 }

@@ -1,7 +1,7 @@
 import "server-only";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { db, type DB } from "../db";
-import { activity, bets, type ActivityType } from "../db/schema";
+import { activity, bets, positions, settlements, type ActivityType } from "../db/schema";
 import { newId } from "../ids";
 import { usersById } from "./common";
 
@@ -51,3 +51,73 @@ export async function groupActivity(groupId: string, limit = 30) {
   return recentActivity([groupId], limit).then((rows) => rows.filter((r) => r.groupId === groupId));
 }
 
+/** Bet events worth hearing about when it's a bet you're part of. */
+const ON_YOUR_BETS = new Set<ActivityType>(["position_taken", "challenge_accepted", "proposed", "disputed", "settled", "cancelled", "claude_predicted"]);
+
+/**
+ * What happened lately that concerns you, newest first: news on bets you posted,
+ * joined, judge or are the subject of; new bets and members in your groups; and
+ * payments to or from you. Your own actions are left out. Settled bets carry
+ * your result.
+ */
+export async function myRecentActivity(userId: string, groupIds: string[], { days = 7, limit = 20 } = {}) {
+  if (groupIds.length === 0) return [];
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const rows = await recentActivitySince(groupIds, since, 200);
+  const betIds = [...new Set(rows.map((r) => r.betId).filter((x): x is string => Boolean(x)))];
+  const [involved, mine] = betIds.length
+    ? await Promise.all([
+        db
+          .select({ id: bets.id })
+          .from(bets)
+          .where(
+            and(
+              inArray(bets.id, betIds),
+              or(eq(bets.creatorId, userId), eq(bets.judgeId, userId), eq(bets.subjectId, userId), eq(bets.challengeOpponentId, userId)),
+            ),
+          )
+          .union(db.select({ id: positions.betId }).from(positions).where(and(inArray(positions.betId, betIds), eq(positions.userId, userId)))),
+        db
+          .select({ betId: settlements.betId, netCents: settlements.netCents, result: settlements.result })
+          .from(settlements)
+          .where(and(inArray(settlements.betId, betIds), eq(settlements.userId, userId))),
+      ])
+    : [[], []];
+  const yours = new Set(involved.map((b) => b.id));
+  const results = new Map(mine.map((m) => [m.betId, { netCents: m.netCents, result: m.result }]));
+
+  return rows
+    .filter((r) => {
+      if (r.actorId === userId) return false;
+      if (r.type === "bet_created" || r.type === "member_joined") return true;
+      if (r.type === "payment_recorded" || r.type === "payment_confirmed") return r.data?.to === userId || r.data?.from === userId;
+      return Boolean(r.betId && yours.has(r.betId) && ON_YOUR_BETS.has(r.type));
+    })
+    .slice(0, limit)
+    .map((r) => ({ ...r, you: r.type === "settled" && r.betId ? (results.get(r.betId) ?? null) : null }));
+}
+
+async function recentActivitySince(groupIds: string[], since: Date, limit: number) {
+  const rows = await db
+    .select({
+      id: activity.id,
+      groupId: activity.groupId,
+      betId: activity.betId,
+      actorId: activity.actorId,
+      type: activity.type,
+      data: activity.data,
+      createdAt: activity.createdAt,
+      betTitle: bets.title,
+    })
+    .from(activity)
+    .leftJoin(bets, eq(bets.id, activity.betId))
+    .where(and(inArray(activity.groupId, groupIds), gte(activity.createdAt, since)))
+    .orderBy(desc(activity.createdAt))
+    .limit(limit);
+  const people = await usersById(rows.map((r) => r.actorId).filter((x): x is string => Boolean(x)));
+  return rows.map((r) => ({
+    ...r,
+    createdAt: r.createdAt.getTime(),
+    actor: r.actorId ? (people.get(r.actorId) ?? null) : null,
+  }));
+}
