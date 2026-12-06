@@ -129,7 +129,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
       />
 
       {isMe && !isBot && <ProfileEditor user={target} />}
-      {isMe && !isBot && <NotificationSettings publicKey={vapidPublicKey()} />}
+      {isMe && !isBot && <NotificationSettings publicKey={vapidPublicKey()} commentsOn={!(await commentsMuted(viewer.id))} />}
       {isMe && !isBot && <ThemePicker initial={await themeChoice()} />}
       {isMe && !isBot && (
         <SignInMethods {...(await signInInfo(viewer.id))} googleAvailable={googleConfigured()} error={sp.error ? (LINK_ERRORS[sp.error] ?? null) : null} />
@@ -251,4 +251,9 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 async function themeChoice() {
   const v = (await cookies()).get("theme")?.value;
   return v === "light" || v === "dark" ? v : "system";
+}
+
+async function commentsMuted(userId: string) {
+  const row = await db.select({ mute: users.muteComments }).from(users).where(eq(users.id, userId)).get();
+  return row?.mute ?? false;
 }

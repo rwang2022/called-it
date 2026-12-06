@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `mute_comments` integer DEFAULT false NOT NULL;

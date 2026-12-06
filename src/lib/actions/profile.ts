@@ -24,6 +24,15 @@ async function profileUser() {
   return me;
 }
 
+/** Comment pushes on or off across every bet (only for yourself). */
+export async function setAllCommentPush(on: boolean) {
+  return run(async () => {
+    const user = await actionUser();
+    await db.update(users).set({ muteComments: !z.boolean().parse(on) }).where(eq(users.id, user.id));
+    refresh();
+  });
+}
+
 export async function updateName(name: string) {
   return run(async () => {
     const me = await profileUser();

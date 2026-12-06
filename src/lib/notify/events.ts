@@ -14,6 +14,7 @@ import {
   pushSubscriptions,
   reviews,
   settlements,
+  users,
   type Bet,
 } from "../db/schema";
 import { CLAUDE_FALLBACK_MS, CLAUDE_ID, DAY, LAST_CALL_MS, judgeOf, reviewersOf } from "../engine/rules";
@@ -330,13 +331,14 @@ export function noticeComment(commentId: string) {
     if (!c) return [];
     const bet = await loadBet(c.betId);
     if (!bet) return [];
-    const [pickers, talkers, muted, people] = await Promise.all([
+    const [pickers, talkers, muted, mutedAll, people] = await Promise.all([
       db.select({ userId: positions.userId }).from(positions).where(eq(positions.betId, bet.id)),
       db.selectDistinct({ userId: comments.userId }).from(comments).where(eq(comments.betId, bet.id)),
       db.select({ userId: commentMutes.userId }).from(commentMutes).where(eq(commentMutes.betId, bet.id)),
+      db.select({ userId: users.id }).from(users).where(eq(users.muteComments, true)),
       usersById([c.userId]),
     ]);
-    const quiet = new Set(muted.map((m) => m.userId));
+    const quiet = new Set([...muted, ...mutedAll].map((m) => m.userId));
     const judge = bet.judgeMode === "claude" ? null : judgeOf(bet);
     const ids = [
       bet.creatorId,

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Bell, BellOff, Send, Share, SquarePlus } from "lucide-react";
 import { sendTestPush, subscribePush, syncPushSubscription, unsubscribePush } from "@/lib/actions/push";
+import { setAllCommentPush } from "@/lib/actions/profile";
 import { useToast } from "../ui/toast";
 import { base64UrlToBytes, isIOS, pushSupport, registerWorker, sameKey, subscriptionJson } from "./client";
 
@@ -22,8 +23,9 @@ async function detect(publicKey: string | null): Promise<{ status: Status; devic
 }
 
 /** The profile page's "Notifications" card: a per-device on/off switch, plus a test button. */
-export function NotificationSettings({ publicKey }: { publicKey: string | null }) {
+export function NotificationSettings({ publicKey, commentsOn: initialComments }: { publicKey: string | null; commentsOn: boolean }) {
   const toast = useToast();
+  const [commentsOn, setCommentsOn] = useState(initialComments);
   const [status, setStatus] = useState<Status>("checking");
   const [devices, setDevices] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -92,6 +94,24 @@ export function NotificationSettings({ publicKey }: { publicKey: string | null }
       setStatus("off");
       setDevices((d) => Math.max(0, d - 1));
       toast.success("Notifications off for this device");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleComments(next: boolean) {
+    setCommentsOn(next);
+    setBusy(true);
+    try {
+      const res = await setAllCommentPush(next);
+      if (res.ok) toast.success(next ? "Comment notifications on" : "Comment notifications muted on every bet");
+      else {
+        setCommentsOn(!next);
+        toast.error(res.error);
+      }
+    } catch {
+      setCommentsOn(!next);
+      toast.error("Network hiccup — please try again.");
     } finally {
       setBusy(false);
     }
@@ -168,6 +188,19 @@ export function NotificationSettings({ publicKey }: { publicKey: string | null }
             <p className="hint mt-2">
               Dev: run <code className="num text-soft">npm run push:keys</code>, then restart the dev server.
             </p>
+          )}
+
+          {/* Account-wide, so it shows whatever this device's state is. */}
+          {status !== "checking" && status !== "unconfigured" && (
+            <div className="mt-4 flex items-start justify-between gap-4 border-t border-edge/[0.08] pt-4">
+              <span>
+                <span className="block text-sm font-medium">Comments</span>
+                <span className="block text-xs text-muted">
+                  New comments on bets you&apos;re part of. Turn off to mute them on every bet; you can also mute single bets from their comments.
+                </span>
+              </span>
+              <Switch checked={commentsOn} disabled={busy} onChange={toggleComments} label="Comment notifications on every bet" />
+            </div>
           )}
 
           {status === "on" && (

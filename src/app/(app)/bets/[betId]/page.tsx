@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Ban, BadgeCheck, CircleSlash, ExternalLink, Gavel, Lock, Scale, Sparkles, Swords, Trophy, UserRound } from "lucide-react";
+import { ArrowLeft, Ban, BadgeCheck, BellOff, CircleSlash, ExternalLink, Gavel, Lock, Scale, Sparkles, Swords, Trophy, UserRound } from "lucide-react";
 import { betOutlook, betScores } from "@/lib/data/stats";
 import { edgePoints, type ScoredPick } from "@/lib/engine/rating";
 import { RatingChecklist } from "@/components/bet/rating-checklist";
@@ -38,7 +38,7 @@ import {
 import { requestNow } from "@/lib/now";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { commentMutes } from "@/lib/db/schema";
+import { commentMutes, users } from "@/lib/db/schema";
 import { HueGlow, Slip, Stamp } from "@/components/ui/slip";
 import { smartQuotes, ticketNumber } from "@/lib/ticket-art";
 
@@ -67,10 +67,11 @@ export default async function BetPage({ params, searchParams }: Props) {
   const { bet, raw, tally } = d;
   const now = requestNow();
   const tz = await viewerTimeZone();
-  const [scores, outlook, mute] = await Promise.all([
+  const [scores, outlook, mute, me] = await Promise.all([
     betScores(betId),
     bet.status === "open" ? betOutlook(betId) : null,
     db.select({ betId: commentMutes.betId }).from(commentMutes).where(and(eq(commentMutes.betId, betId), eq(commentMutes.userId, user.id))).get(),
+    db.select({ muteComments: users.muteComments }).from(users).where(eq(users.id, user.id)).get(),
   ]);
   const rating = scores?.rating ?? null;
 
@@ -230,7 +231,7 @@ export default async function BetPage({ params, searchParams }: Props) {
             <Positions bet={bet} />
           </div>
           <div className="order-7 lg:order-none">
-            <Comments betId={bet.id} comments={d.comments} viewerId={user.id} now={now} pushOn={!mute} />
+            <Comments betId={bet.id} comments={d.comments} viewerId={user.id} now={now} pushOn={!mute} mutedEverywhere={me?.muteComments ?? false} />
           </div>
         </div>
 
@@ -1045,8 +1046,10 @@ function Comments({
   viewerId,
   now,
   pushOn,
+  mutedEverywhere,
 }: {
   pushOn: boolean;
+  mutedEverywhere: boolean;
   betId: string;
   comments: { id: string; body: string; user: BetVM["creator"]; createdAt: number }[];
   viewerId: string;
@@ -1058,7 +1061,17 @@ function Comments({
         <h2 className="text-lg font-semibold">
           Trash talk {comments.length > 0 && <span className="num ml-1 text-base text-faint">{comments.length}</span>}
         </h2>
-        <CommentPushToggle betId={betId} on={pushOn} />
+        {mutedEverywhere ? (
+          <Link
+            href={`/u/${viewerId}#notifications-title`}
+            title="You've muted comments on every bet. Change it in your profile."
+            className="btn btn-ghost h-8 gap-1.5 px-2.5 text-xs font-medium text-muted hover:text-fg"
+          >
+            <BellOff className="size-3.5" /> Muted everywhere
+          </Link>
+        ) : (
+          <CommentPushToggle betId={betId} on={pushOn} />
+        )}
       </div>
       {comments.length > 0 && (
         <ul className="mb-5 space-y-4">
