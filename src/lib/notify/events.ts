@@ -4,6 +4,7 @@ import { db } from "../db";
 import {
   betOptions,
   bets,
+  comments,
   groupMembers,
   groups,
   notificationMarks,
@@ -314,5 +315,34 @@ export function noticeNoTakers(betId: string) {
     const bet = await loadBet(betId);
     if (!bet || bet.status !== "cancelled") return [];
     return notices(bet, humans([bet.creatorId]), "notakers", copy.noTakers(bet));
+  });
+}
+
+/**
+ * A new comment: tell everyone with a stake in the conversation (whoever posted
+ * the bet, is judging it, is its subject or challenged in it, has a pick on it,
+ * or has commented before). Never the commenter, who is the batch's actor.
+ */
+export function noticeComment(commentId: string) {
+  queueNotices(async () => {
+    const c = await db.select().from(comments).where(eq(comments.id, commentId)).get();
+    if (!c) return [];
+    const bet = await loadBet(c.betId);
+    if (!bet) return [];
+    const [pickers, talkers, people] = await Promise.all([
+      db.select({ userId: positions.userId }).from(positions).where(eq(positions.betId, bet.id)),
+      db.selectDistinct({ userId: comments.userId }).from(comments).where(eq(comments.betId, bet.id)),
+      usersById([c.userId]),
+    ]);
+    const judge = bet.judgeMode === "claude" ? null : judgeOf(bet);
+    const ids = [
+      bet.creatorId,
+      judge,
+      bet.subjectId,
+      bet.challengeOpponentId,
+      ...pickers.map((p) => p.userId),
+      ...talkers.map((t) => t.userId),
+    ].filter((x): x is string => Boolean(x));
+    return notices(bet, humans(ids), "comment", copy.comment(bet, people.get(c.userId) ?? unknown, c.body));
   });
 }

@@ -1043,7 +1043,7 @@ function Comments({
   now: number;
 }) {
   return (
-    <section className="surface p-5 sm:p-6">
+    <section id="comments" className="surface scroll-mt-20 p-5 sm:p-6">
       <h2 className="mb-4 text-lg font-semibold">Trash talk {comments.length > 0 && <span className="num ml-1 text-base text-faint">{comments.length}</span>}</h2>
       {comments.length > 0 && (
         <ul className="mb-5 space-y-4">

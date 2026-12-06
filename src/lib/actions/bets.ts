@@ -27,7 +27,7 @@ import { advanceBet, openDispute, proposeOutcome } from "../server/lifecycle";
 import { claudeEnabled } from "../claude/agent";
 import { runClaudePredict, runClaudeResolve } from "../claude/jobs";
 import { withNotifications } from "../notify";
-import { noticeChallenge, noticeNewBet } from "../notify/events";
+import { noticeChallenge, noticeComment, noticeNewBet } from "../notify/events";
 import { actionMember, actionUser, fail, run } from "./result";
 
 const MIN_STAKE = 100; // $1
@@ -374,7 +374,11 @@ export async function addComment(betId: string, body: string) {
   return run(async () => {
     const clean = z.string().trim().min(1, "Say something first.").max(500, "Keep it under 500 characters.").parse(body);
     const { user } = await loadBetForMember(betId);
-    await db.insert(comments).values({ id: newId(), betId, userId: user.id, body: clean });
+    const id = newId();
+    await withNotifications(user.id, async () => {
+      await db.insert(comments).values({ id, betId, userId: user.id, body: clean });
+      noticeComment(id);
+    });
     refresh();
   });
 }

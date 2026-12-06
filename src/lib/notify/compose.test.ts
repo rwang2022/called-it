@@ -85,6 +85,14 @@ describe("copy", () => {
     expect(p.url).toBe("/bets/b");
   });
 
+  it("quotes comments, links to the thread, and keeps them off the bet's own tag", () => {
+    const p = copy.comment(bet, { name: "Jo Park" }, "y".repeat(300));
+    expect(p.title).toBe("Jo commented");
+    expect(p.body.length).toBeLessThan(200);
+    expect(p.url).toBe("/bets/b1#comments");
+    expect(p.tag).toBe("comment-b1");
+  });
+
   it("links payments to the group ledger", () => {
     const p = copy.paymentClaimed({ id: "p1", groupId: "g1", amountCents: 500 }, { name: "Jo Park" }, "The Group Chat");
     expect(p.title).toBe("Jo says they paid you $5");

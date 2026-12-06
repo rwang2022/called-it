@@ -15,7 +15,18 @@ export type PushPayload = {
   tag?: string;
 };
 
-export type NoticeKind = "settled" | "vote" | "review" | "judge" | "challenge" | "payment" | "reveal" | "notakers" | "lastcall" | "newbet";
+export type NoticeKind =
+  | "settled"
+  | "vote"
+  | "review"
+  | "judge"
+  | "challenge"
+  | "payment"
+  | "reveal"
+  | "notakers"
+  | "lastcall"
+  | "comment"
+  | "newbet";
 
 /**
  * When one action produces several notices about the same thing for the same
@@ -32,6 +43,7 @@ const PRIORITY: Record<NoticeKind, number> = {
   reveal: 1,
   notakers: 1,
   lastcall: 0,
+  comment: 0,
   // Lowest: a challenge (or anything else) about the same new bet replaces it.
   newbet: 0,
 };
@@ -98,6 +110,16 @@ const betTag = (b: BetRef) => `bet-${b.id}`;
 const hoursLeft = (ms: number) => `${Math.max(1, Math.round(ms / HOUR))}h`;
 
 export const copy = {
+  /** Comments get their own tag: a chatty thread replaces itself, never a "make the call" push. */
+  comment(bet: BetRef, author: { name: string }, body: string): PushPayload {
+    return {
+      title: `${firstName(author.name)} commented`,
+      body: `“${clip(body, 110)}” on ${q(bet.title)}`,
+      url: `${betUrl(bet)}#comments`,
+      tag: `comment-${bet.id}`,
+    };
+  },
+
   lastCall(bet: BetRef, msLeft: number, takers: number): PushPayload {
     return {
       title: "Last call",
