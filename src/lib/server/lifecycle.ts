@@ -5,6 +5,7 @@ import { betOptions, bets, positions, reviews, settlements, type Outcome } from 
 import { computePayouts } from "../engine/payout";
 import {
   CLAUDE_ID,
+  DAY,
   REVIEW_WINDOW_MS,
   VOTE_WINDOW_MS,
   decideDisputed,
@@ -12,7 +13,7 @@ import {
 } from "../engine/rules";
 import { logActivity } from "../data/activity";
 import { withNotifications } from "../notify";
-import { noticeCallMade, noticeDisputeOpened, noticeSettled, sweepTimedNotices } from "../notify/events";
+import { noticeCallMade, noticeDisputeOpened, noticeNoTakers, noticeSettled, sweepTimedNotices } from "../notify/events";
 
 type Via = "confirmed" | "window" | "vote";
 
@@ -154,7 +155,45 @@ async function sweepDueInner(groupIds?: string[]) {
       console.error("sweep failed for bet", b.id, e);
     }
   }
+  try {
+    await callOffEmptyBets(groupIds, now);
+  } catch (e) {
+    console.error("calling off empty bets failed", e);
+  }
   sweepTimedNotices(groupIds);
+}
+
+/** Distinct forecasters on a bet (Claude included), for use inside a query on `bets`. */
+export const forecasterCount = sql<number>`(select count(distinct ${positions.userId}) from ${positions} where ${positions.betId} = ${bets.id})`;
+
+/**
+ * Betting closed and there's nobody to beat (fewer than two forecasters, Claude
+ * included): nothing can be won or scored, so the bet is called off instead of
+ * waiting on a call. The creator hears about it if it just happened.
+ */
+async function callOffEmptyBets(groupIds: string[] | undefined, now: Date) {
+  const empty = await db
+    .select({ id: bets.id, groupId: bets.groupId, closesAt: bets.closesAt })
+    .from(bets)
+    .where(
+      and(
+        groupIds && groupIds.length ? inArray(bets.groupId, groupIds) : undefined,
+        eq(bets.status, "open"),
+        lte(bets.closesAt, now),
+        sql`${forecasterCount} < 2`,
+      ),
+    )
+    .limit(50);
+  for (const b of empty) {
+    const done = await db
+      .update(bets)
+      .set({ status: "cancelled", settledVia: "no_takers", settledAt: now, updatedAt: now })
+      .where(and(eq(bets.id, b.id), eq(bets.status, "open")))
+      .returning({ id: bets.id });
+    if (done.length === 0) continue;
+    await logActivity({ groupId: b.groupId, betId: b.id, type: "cancelled", data: { reason: "no_takers" } });
+    if (now.getTime() - b.closesAt.getTime() < DAY) noticeNoTakers(b.id);
+  }
 }
 
 /** Bets that need Claude to do something right now. */

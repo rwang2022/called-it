@@ -13,6 +13,7 @@ import {
   CLAUDE_ID,
   DAY,
   canCancel,
+  canExtendBetting,
   canPropose,
   canReview,
   canTakePosition,
@@ -455,6 +456,19 @@ export async function setSubjectSide(betId: string, side: number | null) {
       .get();
     if (subjectBet) fail("They've already made their pick, so this is locked.");
     await db.update(bets).set({ subjectSide: value, updatedAt: new Date() }).where(eq(bets.id, betId));
+    refresh();
+  });
+}
+
+/** The creator gives an empty bet more time: only while nobody has anyone to beat. */
+export async function extendBetting(betId: string, closesAt: number) {
+  return run(async () => {
+    const at = z.number().int().parse(closesAt);
+    const { bet, user } = await loadBetForMember(betId);
+    const ps = await db.select({ userId: positions.userId }).from(positions).where(eq(positions.betId, betId));
+    const check = canExtendBetting(bet, ps, user.id, at, Date.now());
+    if (!check.ok) fail(check.reason);
+    await db.update(bets).set({ closesAt: new Date(at), updatedAt: new Date() }).where(and(eq(bets.id, betId), eq(bets.status, "open")));
     refresh();
   });
 }

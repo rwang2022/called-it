@@ -17,6 +17,8 @@ import {
   CLAUDE_ID,
   DAY,
   subjectMayPick,
+  nobodyToBeat,
+  canExtendBetting,
   minConfidence,
   clampConfidence,
   HOUR,
@@ -304,6 +306,22 @@ describe("rules", () => {
     expect(phaseOf(bet({ status: "settled" }), now)).toBe("settled");
   });
 
+  it("a bet needs two forecasters, Claude included", () => {
+    expect(nobodyToBeat([])).toBe(true);
+    expect(nobodyToBeat([{ userId: "ryan" }])).toBe(true);
+    expect(nobodyToBeat([{ userId: "ryan" }, { userId: "claude" }])).toBe(false);
+    expect(nobodyToBeat([{ userId: "ryan" }, { userId: "oscar" }])).toBe(false);
+  });
+  it("only the creator extends betting, only while it's empty, never past the result date", () => {
+    const b = bet({ creatorId: "ryan", closesAt: new Date(10 * DAY), resolvesAt: new Date(20 * DAY) });
+    const now = 5 * DAY;
+    expect(canExtendBetting(b, [{ userId: "ryan" }], "ryan", 12 * DAY, now).ok).toBe(true);
+    expect(canExtendBetting(b, [], "oscar", 12 * DAY, now).ok).toBe(false);
+    expect(canExtendBetting(b, [{ userId: "ryan" }, { userId: "oscar" }], "ryan", 12 * DAY, now).ok).toBe(false);
+    expect(canExtendBetting(b, [], "ryan", 21 * DAY, now).ok).toBe(false);
+    expect(canExtendBetting(b, [], "ryan", 9 * DAY, now).ok).toBe(false);
+    expect(canExtendBetting(b, [], "ryan", 12 * DAY, 11 * DAY).ok).toBe(false);
+  });
   it("sureness starts at the average option's chance", () => {
     expect(minConfidence("binary", 2)).toBe(50);
     expect(minConfidence("multi", 3)).toBe(34);

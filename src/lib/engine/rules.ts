@@ -187,3 +187,26 @@ export function validateOutcome(
   if (outcome.type !== "option" || !optionIds.includes(outcome.optionId)) return no("Pick the winning option.");
   return yes;
 }
+
+/** How long before betting closes a bet with nobody to beat gets a "last call". */
+export const LAST_CALL_MS = 3 * HOUR;
+
+/**
+ * A bet needs at least two forecasters to mean anything, Claude included (one
+ * person against Claude is a real head-to-head). With fewer, there's nobody to
+ * beat: no money can move and nothing gets scored.
+ */
+export const nobodyToBeat = (positions: RulePosition[]) => new Set(positions.map((p) => p.userId)).size < 2;
+
+/**
+ * While nobody has anyone to beat, the creator can push betting's close later
+ * (never past the result date) to give people time to get in.
+ */
+export function canExtendBetting(bet: RuleBet, positions: RulePosition[], userId: string, newClose: number, now: number): Check {
+  if (userId !== bet.creatorId) return no("Only the creator can extend betting.");
+  if (bet.status !== "open" || now >= bet.closesAt.getTime()) return no("Betting has already closed.");
+  if (!nobodyToBeat(positions)) return no("People are already betting against each other, so the close time is locked.");
+  if (newClose <= bet.closesAt.getTime()) return no("Pick a later close time.");
+  if (newClose > bet.resolvesAt.getTime()) return no("Betting has to close before the result is known.");
+  return yes;
+}

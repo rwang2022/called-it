@@ -22,6 +22,7 @@ import { PositionForm } from "@/components/bet/position-form";
 import { MarketPick } from "@/components/bet/market-pick";
 import { BetBar } from "@/components/bet/bet-bar";
 import { SubjectSide } from "@/components/bet/subject-side";
+import { ExtendBetting } from "@/components/bet/extend-betting";
 import { CallPanel } from "@/components/bet/call-panel";
 import { ReviewPanel } from "@/components/bet/review-panel";
 import {
@@ -241,6 +242,15 @@ export default async function BetPage({ params, searchParams }: Props) {
           <div className="order-8 lg:order-none">
             <Timeline bet={bet} tz={tz} now={now} />
           </div>
+          {/* Nobody to beat yet (Claude counts): the creator can give people more time. */}
+          {bet.creator.id === user.id &&
+            bet.status === "open" &&
+            now < bet.closesAt &&
+            new Set(humanPositions.map((p) => p.user.id)).size + (bet.claude.state === "sealed" || bet.claude.state === "revealed" ? 1 : 0) < 2 && (
+              <div className="order-3 lg:order-none">
+                <ExtendBetting betId={bet.id} closesAt={bet.closesAt} resolvesAt={bet.resolvesAt} takers={humanPositions.length} />
+              </div>
+            )}
           {bet.creator.id === user.id && bet.status === "open" && humanPositions.every((p) => p.user.id === user.id) && (
             <div className="order-9 flex justify-end lg:order-none">
               <CancelBetButton betId={bet.id} />
@@ -762,6 +772,20 @@ function Outcome({
     );
   }
   if (bet.status === "cancelled") {
+    if (bet.settledVia === "no_takers") {
+      return (
+        <section className="surface flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-sm text-muted">
+            <Ban className="mb-2 size-5" />
+            <p className="font-semibold text-fg">No takers</p>
+            <p>Betting closed with nobody to bet against, so it&apos;s off. No money moved and nothing was scored.</p>
+          </div>
+          <Link href={`/bets/new?from=${bet.id}`} className="btn btn-primary btn-sm shrink-0">
+            Post it again
+          </Link>
+        </section>
+      );
+    }
     return (
       <section className="surface p-5 text-sm text-muted">
         <Ban className="mb-2 size-5" /> This bet was cancelled before anyone else joined.

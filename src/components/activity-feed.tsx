@@ -24,7 +24,7 @@ function describe(r: Row) {
     case "settled":
       return <>{title} is settled</>;
     case "cancelled":
-      return <><b>{who}</b> cancelled {title}</>;
+      return r.data?.reason === "no_takers" ? <>{title} closed with no takers</> : <><b>{who}</b> cancelled {title}</>;
     case "member_joined":
       return <><b>{who}</b> joined the group</>;
     case "payment_recorded":

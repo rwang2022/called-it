@@ -14,7 +14,7 @@ import {
   settlements,
   type Bet,
 } from "../db/schema";
-import { CLAUDE_FALLBACK_MS, CLAUDE_ID, DAY, judgeOf, reviewersOf } from "../engine/rules";
+import { CLAUDE_FALLBACK_MS, CLAUDE_ID, DAY, LAST_CALL_MS, judgeOf, reviewersOf } from "../engine/rules";
 import { usersById } from "../data/common";
 import { copy, type Notice } from "./compose";
 import { queueNotices } from "./index";
@@ -164,7 +164,8 @@ export function sweepTimedNotices(groupIds?: string[]) {
     const scope = groupIds && groupIds.length ? inArray(bets.groupId, groupIds) : undefined;
     const hasPosition = exists(db.select({ x: sql`1` }).from(positions).where(eq(positions.betId, bets.id)));
 
-    const [due, fallback, revealed] = await Promise.all([
+    const forecasters = sql<number>`(select count(distinct ${positions.userId}) from ${positions} where ${positions.betId} = ${bets.id})`;
+    const [due, fallback, revealed, lastCall] = await Promise.all([
       db
         .select()
         .from(bets)
@@ -214,8 +215,25 @@ export function sweepTimedNotices(groupIds?: string[]) {
           ),
         )
         .limit(50),
+      // Closing within LAST_CALL_MS with nobody to beat. Skips bets that were only
+      // ever open briefly (the new-bet ping was just sent) and challenges (aimed at one person).
+      db
+        .select()
+        .from(bets)
+        .where(
+          and(
+            scope,
+            eq(bets.status, "open"),
+            ne(bets.kind, "challenge"),
+            gte(bets.closesAt, at(now)),
+            lte(bets.closesAt, at(now + LAST_CALL_MS)),
+            lte(bets.createdAt, sql`${bets.closesAt} - ${2 * LAST_CALL_MS}`),
+            sql`${forecasters} < 2`,
+          ),
+        )
+        .limit(50),
     ]);
-    if (due.length + fallback.length + revealed.length === 0) return [];
+    if (due.length + fallback.length + revealed.length + lastCall.length === 0) return [];
 
     const ps = revealed.length ? await db.select().from(positions).where(inArray(positions.betId, revealed.map((b) => b.id))) : [];
     const optIds = ps.flatMap((p) => (p.userId === CLAUDE_ID && p.optionId ? [p.optionId] : []));
@@ -228,6 +246,28 @@ export function sweepTimedNotices(groupIds?: string[]) {
       for (const n of notices(bet, humans(userIds), kind, payload)) candidates.push({ key: `${prefix}:${bet.id}:${n.userId}`, notice: n });
     };
     for (const b of due) add("judge", b, [judgeOf(b)], "judge", copy.judgeDue(b));
+    if (lastCall.length) {
+      const ids = lastCall.map((b) => b.id);
+      const [members, inBets] = await Promise.all([
+        db
+          .select({ groupId: groupMembers.groupId, userId: groupMembers.userId, mute: groupMembers.muteNewBets })
+          .from(groupMembers)
+          .where(inArray(groupMembers.groupId, [...new Set(lastCall.map((b) => b.groupId))])),
+        db.select({ betId: positions.betId, userId: positions.userId }).from(positions).where(inArray(positions.betId, ids)),
+      ]);
+      for (const b of lastCall) {
+        const takers = new Set(inBets.filter((p) => p.betId === b.id).map((p) => p.userId));
+        const left = b.closesAt.getTime() - now;
+        // Keyed by the close time, so extending betting earns a fresh last call.
+        const prefix = `lastcall:${b.closesAt.getTime()}`;
+        add(prefix, b, [b.creatorId], "lastcall", copy.lastCallCreator(b, left, takers.size));
+        const neutralJudge = b.judgeMode === "person" ? b.judgeId : null;
+        const others = members
+          .filter((m) => m.groupId === b.groupId && !m.mute && m.userId !== b.creatorId && m.userId !== neutralJudge && !takers.has(m.userId))
+          .map((m) => m.userId);
+        add(prefix, b, others, "lastcall", copy.lastCall(b, left, takers.size));
+      }
+    }
     for (const b of fallback) add("fallback", b, [b.creatorId], "judge", copy.claudeFallback(b));
     for (const b of revealed) {
       const here = ps.filter((p) => p.betId === b.id);
@@ -265,5 +305,14 @@ export function sweepTimedNotices(groupIds?: string[]) {
       ).map((r) => r.key),
     );
     return fresh.filter((c) => claimed.has(c.key)).map((c) => c.notice);
+  });
+}
+
+/** Betting closed with nobody to beat, so the bet was called off: tell its creator. */
+export function noticeNoTakers(betId: string) {
+  queueNotices(async () => {
+    const bet = await loadBet(betId);
+    if (!bet || bet.status !== "cancelled") return [];
+    return notices(bet, humans([bet.creatorId]), "notakers", copy.noTakers(bet));
   });
 }

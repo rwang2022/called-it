@@ -45,7 +45,7 @@ export type RatingInput = {
   /** When the (final) call was made; an early call stops betting at that moment. */
   proposedAt: number | null;
   proposedById: string | null;
-  settledVia: "confirmed" | "window" | "vote" | "cancelled" | null;
+  settledVia: "confirmed" | "window" | "vote" | "cancelled" | "no_takers" | null;
   /** Every forecast on the bet, Claude's included. */
   forecasts: Forecast[];
   /** Users who explicitly confirmed the final call. */

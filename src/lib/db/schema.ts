@@ -148,7 +148,8 @@ export const bets = sqliteTable(
     voteDeadline: ts("vote_deadline"),
     outcome: text("outcome", { mode: "json" }).$type<Outcome | null>(),
     settledAt: ts("settled_at"),
-    settledVia: text("settled_via").$type<"confirmed" | "window" | "vote" | "cancelled">(),
+    /** "no_takers": betting closed with fewer than two forecasters, so it was called off automatically. */
+    settledVia: text("settled_via").$type<"confirmed" | "window" | "vote" | "cancelled" | "no_takers">(),
     claudePredict: text("claude_predict").$type<ClaudeJob>().notNull().default("none"),
     claudeResolve: text("claude_resolve").$type<ClaudeJob>().notNull().default("none"),
     claudeAttempts: integer("claude_attempts").notNull().default(0),

@@ -75,7 +75,9 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
     body: (
       <>
         Every bet has a close time and a result date. Positions can be changed or withdrawn until betting closes, then they lock. A judge
-        can call a bet early (say Sam does the pull-up in March) — that closes betting immediately.
+        can call a bet early (say Sam does the pull-up in March) — that closes betting immediately. If betting closes with nobody to
+        bet against (Claude counts), the bet is called off: no call, no money, no score. A few hours before, the group gets a last
+        call, and the creator can give it more time.
       </>
     ),
   },

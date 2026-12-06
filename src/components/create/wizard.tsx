@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, CircleHelp, Gavel, Globe, ListChecks, Plus, Swords, ToggleLeft, Trophy, Wallet, X } from "lucide-react";
 import { createBet, type CreateBetInput } from "@/lib/actions/bets";
-import { CATEGORIES, categoryOf, type CategoryId } from "@/lib/categories";
+import { CATEGORIES, categoryOf, isCategory, type CategoryId } from "@/lib/categories";
 import { firstName, money, parseDollars } from "@/lib/format";
 import { Avatar, ClaudeGlyph } from "../ui/avatar";
 import { CategoryIcon } from "../ui/category";
@@ -61,36 +61,70 @@ const toLocalInput = (ms: number) => {
 const fmt = (ms: number) =>
   new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(ms);
 
-export function CreateBetWizard({ me, groups, initialGroupId, claudeOn }: { me: Member; groups: G[]; initialGroupId: string; claudeOn: boolean }) {
+/** An earlier bet to start from ("Post it again"): everything but times and picks. */
+export type BetDraft = {
+  groupId: string;
+  kind: Kind;
+  title: string;
+  description: string;
+  criteria: string;
+  category: string;
+  isPublic: boolean;
+  options: string[];
+  stakeMode: "money" | "bragging";
+  stakeCents: number;
+  customStakes: boolean;
+  subjectId: string | null;
+  subjectSide: number | null;
+  opponentId: string | null;
+  opponentTask: string;
+  judgeMode: JudgeMode;
+  judgeId: string | null;
+};
+
+export function CreateBetWizard({
+  me,
+  groups,
+  initialGroupId,
+  claudeOn,
+  draft,
+}: {
+  me: Member;
+  groups: G[];
+  initialGroupId: string;
+  claudeOn: boolean;
+  draft?: BetDraft;
+}) {
   const [pending, exec] = useAction();
-  const [step, setStep] = useState(0);
+  // A repost opens on the question, ready to review.
+  const [step, setStep] = useState(draft ? 1 : 0);
   const [dir, setDir] = useState(1);
   const [now] = useState(() => Date.now());
 
   const [groupId, setGroupId] = useState(initialGroupId);
-  const [kind, setKind] = useState<Kind | null>(null);
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<CategoryId>("fitness");
-  const [isPublic, setIsPublic] = useState(false);
-  const [publicTouched, setPublicTouched] = useState(false);
-  const [options, setOptions] = useState<string[]>(["", ""]);
-  const [description, setDescription] = useState("");
-  const [criteria, setCriteria] = useState("");
-  const [subjectId, setSubjectId] = useState<string | null>(null);
+  const [kind, setKind] = useState<Kind | null>(draft?.kind ?? null);
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [category, setCategory] = useState<CategoryId>(draft && isCategory(draft.category) ? draft.category : "fitness");
+  const [isPublic, setIsPublic] = useState(draft?.isPublic ?? false);
+  const [publicTouched, setPublicTouched] = useState(Boolean(draft));
+  const [options, setOptions] = useState<string[]>(draft?.options.length ? draft.options : ["", ""]);
+  const [description, setDescription] = useState(draft?.description ?? "");
+  const [criteria, setCriteria] = useState(draft?.criteria ?? "");
+  const [subjectId, setSubjectId] = useState<string | null>(draft?.subjectId ?? null);
   /** Which option the subject must back; null = either side (unscored). */
-  const [subjectSide, setSubjectSide] = useState<number | null>(0);
-  const [opponentId, setOpponentId] = useState<string | null>(null);
-  const [opponentTask, setOpponentTask] = useState("");
+  const [subjectSide, setSubjectSide] = useState<number | null>(draft ? draft.subjectSide : 0);
+  const [opponentId, setOpponentId] = useState<string | null>(draft?.opponentId ?? null);
+  const [opponentTask, setOpponentTask] = useState(draft?.opponentTask ?? "");
   const [myTask, setMyTask] = useState("");
 
-  const [stakeMode, setStakeMode] = useState<"money" | "bragging">("money");
-  const [stakeText, setStakeText] = useState("20");
-  const [customStakes, setCustomStakes] = useState(true);
+  const [stakeMode, setStakeMode] = useState<"money" | "bragging">(draft?.stakeMode ?? "money");
+  const [stakeText, setStakeText] = useState(draft && draft.stakeCents > 0 ? String(draft.stakeCents / 100) : "20");
+  const [customStakes, setCustomStakes] = useState(draft?.customStakes ?? true);
 
   const [resolvesAt, setResolvesAt] = useState(() => presetsResolve(Date.now())[1].at);
   const [closesAt, setClosesAt] = useState(() => Math.min(presetsClose(Date.now())[3].at, presetsResolve(Date.now())[1].at));
-  const [judgeMode, setJudgeMode] = useState<JudgeMode>("creator");
-  const [judgeId, setJudgeId] = useState<string | null>(null);
+  const [judgeMode, setJudgeMode] = useState<JudgeMode>(draft?.judgeMode ?? "creator");
+  const [judgeId, setJudgeId] = useState<string | null>(draft?.judgeId ?? null);
 
   const [joinNow, setJoinNow] = useState(true);
   const [myOption, setMyOption] = useState<number | null>(null);

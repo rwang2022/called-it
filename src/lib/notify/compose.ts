@@ -15,7 +15,7 @@ export type PushPayload = {
   tag?: string;
 };
 
-export type NoticeKind = "settled" | "vote" | "review" | "judge" | "challenge" | "payment" | "reveal" | "newbet";
+export type NoticeKind = "settled" | "vote" | "review" | "judge" | "challenge" | "payment" | "reveal" | "notakers" | "lastcall" | "newbet";
 
 /**
  * When one action produces several notices about the same thing for the same
@@ -30,6 +30,8 @@ const PRIORITY: Record<NoticeKind, number> = {
   challenge: 3,
   payment: 2,
   reveal: 1,
+  notakers: 1,
+  lastcall: 0,
   // Lowest: a challenge (or anything else) about the same new bet replaces it.
   newbet: 0,
 };
@@ -93,7 +95,36 @@ type BetRef = { id: string; title: string };
 const betUrl = (b: BetRef) => `/bets/${b.id}`;
 const betTag = (b: BetRef) => `bet-${b.id}`;
 
+const hoursLeft = (ms: number) => `${Math.max(1, Math.round(ms / HOUR))}h`;
+
 export const copy = {
+  lastCall(bet: BetRef, msLeft: number, takers: number): PushPayload {
+    return {
+      title: "Last call",
+      body: `${q(bet.title)} closes in ${hoursLeft(msLeft)}, ${takers === 0 ? "and nobody's in yet." : "and nobody's on the other side."}`,
+      url: betUrl(bet),
+      tag: betTag(bet),
+    };
+  },
+
+  lastCallCreator(bet: BetRef, msLeft: number, takers: number): PushPayload {
+    return {
+      title: takers === 0 ? "Nobody's in yet" : "Nobody's taken you on yet",
+      body: `${q(bet.title)} closes in ${hoursLeft(msLeft)}. Extend betting to give people more time.`,
+      url: betUrl(bet),
+      tag: betTag(bet),
+    };
+  },
+
+  noTakers(bet: BetRef): PushPayload {
+    return {
+      title: "No takers",
+      body: `Nobody took the other side of ${q(bet.title)}, so it's off. Repost it?`,
+      url: betUrl(bet),
+      tag: betTag(bet),
+    };
+  },
+
   judgeDue(bet: BetRef): PushPayload {
     return { title: "Time to make the call", body: `${q(bet.title)} is due, and you're the judge.`, url: betUrl(bet), tag: betTag(bet) };
   },
