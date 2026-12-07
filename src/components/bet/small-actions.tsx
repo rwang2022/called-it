@@ -129,8 +129,9 @@ export function CommentPushToggle({ betId, on: initial }: { betId: string; on: b
       }}
       className="btn btn-ghost h-8 gap-1.5 px-2.5 text-xs font-medium text-muted hover:text-fg"
     >
-      {on ? <Bell className="size-3.5" /> : <BellOff className="size-3.5" />}
-      {on ? "Notify me" : "Muted"}
+      {/* Says what a tap does: mute while you're getting them, unmute once you aren't. */}
+      {on ? <BellOff className="size-3.5" /> : <Bell className="size-3.5" />}
+      {on ? "Mute" : "Unmute"}
     </button>
   );
 }

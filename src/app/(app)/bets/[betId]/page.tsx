@@ -100,6 +100,11 @@ export default async function BetPage({ params, searchParams }: Props) {
       phaseOf(raw, now) === "awaiting" &&
       (raw.claudeResolve === "none" || raw.claudeResolve === "pending"));
   const isNew = sp.new === "1";
+  // Same people noticeComment notifies: anyone with a stake or a say, plus earlier commenters.
+  const commentsReachYou =
+    [bet.creator.id, bet.judgeMode === "claude" ? null : bet.judge?.id, bet.subject?.id, bet.challengeOpponent?.id].includes(user.id) ||
+    bet.positions.some((p) => p.user.id === user.id) ||
+    d.comments.some((c) => c.user.id === user.id);
   // Something only this viewer can do right now: it goes straight under the slip on phones, not below the market.
   const yourTurn = reviewCheck.ok || ((showCall || showClaudeFallback) && bet.status === "open" && bet.phase === "awaiting");
 
@@ -236,7 +241,7 @@ export default async function BetPage({ params, searchParams }: Props) {
             <Positions bet={bet} />
           </div>
           <div className="order-7 lg:order-none">
-            <Comments betId={bet.id} comments={d.comments} viewerId={user.id} now={now} pushOn={!mute} mutedEverywhere={me?.muteComments ?? false} />
+            <Comments betId={bet.id} comments={d.comments} viewerId={user.id} now={now} pushOn={!mute} mutedEverywhere={me?.muteComments ?? false} involved={commentsReachYou} />
           </div>
         </div>
 
@@ -1057,9 +1062,12 @@ function Comments({
   now,
   pushOn,
   mutedEverywhere,
+  involved,
 }: {
   pushOn: boolean;
   mutedEverywhere: boolean;
+  /** Whether new comments here would notify the viewer at all. */
+  involved: boolean;
   betId: string;
   comments: { id: string; body: string; user: BetVM["creator"]; createdAt: number }[];
   viewerId: string;
@@ -1079,9 +1087,9 @@ function Comments({
           >
             <BellOff className="size-3.5" /> Muted everywhere
           </Link>
-        ) : (
+        ) : involved ? (
           <CommentPushToggle betId={betId} on={pushOn} />
-        )}
+        ) : null}
       </div>
       {comments.length > 0 && (
         <ul className="mb-5 space-y-4">
