@@ -10,6 +10,8 @@ type Row = Awaited<ReturnType<typeof recentActivity>>[number] & {
   you?: { netCents: number; result: "win" | "loss" | "push" } | null;
 };
 
+const amount = (r: Row) => (typeof r.data?.amountCents === "number" ? money(r.data.amountCents) : "");
+
 function describe(r: Row) {
   const who = r.actor ? firstName(r.actor.name) : "Someone";
   const title = r.betTitle ? `“${smartQuotes(r.betTitle)}”` : "a bet";
@@ -31,9 +33,13 @@ function describe(r: Row) {
     case "member_joined":
       return <><b>{who}</b> joined the group</>;
     case "payment_recorded":
-      return <><b>{who}</b> says they paid {typeof r.data?.amountCents === "number" ? money(r.data.amountCents) : ""}</>;
+      return <><b>{who}</b> says they paid {r.payee && <b>{firstName(r.payee.name)} </b>}{amount(r)}</>;
     case "payment_confirmed":
-      return <><b>{who}</b> confirmed a {typeof r.data?.amountCents === "number" ? money(r.data.amountCents) : ""} payment</>;
+      return r.payer && r.payee ? (
+        <><b>{firstName(r.payer.name)}</b> paid <b>{firstName(r.payee.name)}</b> {amount(r)}</>
+      ) : (
+        <><b>{who}</b> confirmed a {amount(r)} payment</>
+      );
     case "claude_predicted":
       return <><b>Claude</b> locked in a sealed pick on {title}</>;
     default:

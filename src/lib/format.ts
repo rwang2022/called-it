@@ -44,7 +44,9 @@ export function shortDuration(ms: number) {
 export function relativeTime(target: number, now: number) {
   const diff = target - now;
   if (Math.abs(diff) < 60000) return "just now";
-  return diff > 0 ? `in ${shortDuration(diff)}` : `${shortDuration(diff)} ago`;
+  if (diff > 0) return `in ${shortDuration(diff)}`;
+  // The past only needs its biggest unit: "3h ago", "17d ago".
+  return `${shortDuration(diff).split(" ")[0]} ago`;
 }
 
 export function formatDate(ts: number | Date, tz: string, opts: Intl.DateTimeFormatOptions = {}) {

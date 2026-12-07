@@ -17,11 +17,35 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
   const mine = ledger.balances.find((b) => b.user.id === user.id)?.cents ?? 0;
   const myTransfers = ledger.transfers.filter((t) => t.from.id === user.id || t.to.id === user.id);
   const otherTransfers = ledger.transfers.filter((t) => t.from.id !== user.id && t.to.id !== user.id);
+  const forMe = ledger.pending.filter((p) => p.to.id === user.id);
+  const otherPending = ledger.pending.filter((p) => p.to.id !== user.id);
   const maxAbs = Math.max(1, ...ledger.balances.map((b) => Math.abs(b.cents)));
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0">
+        {forMe.length > 0 && (
+          <section className="surface mb-6 p-5" style={{ borderColor: "color-mix(in oklab, var(--color-gold) 45%, transparent)" }} aria-labelledby="confirm-title">
+            <h2 id="confirm-title" className="flex items-center gap-2 font-semibold">
+              <HandCoins className="size-5 text-gold" /> Did you get paid?
+            </h2>
+            <p className="hint mt-1">Confirm so it counts on the books.</p>
+            <ul className="mt-3 divide-y divide-edge/10">
+              {forMe.map((p) => (
+                <li key={p.id} className="flex flex-col gap-2.5 py-3 last:pb-0 sm:flex-row sm:items-center sm:gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <Avatar user={p.from} size="sm" />
+                    <p className="min-w-0 text-sm">
+                      <b>{firstName(p.from.name)}</b> says they paid you <b className="num">{money(p.amountCents)}</b>
+                      {p.note && <span className="text-muted"> · {p.note}</span>}
+                    </p>
+                  </div>
+                  <RespondButtons paymentId={p.id} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className="surface relative overflow-hidden p-6 pt-7">
           {/* Your side of the tab: a band in the colour of where you stand */}
           <span aria-hidden className={`absolute inset-x-0 top-0 h-1.5 ${mine > 0 ? "bg-yes" : mine < 0 ? "bg-no" : "bg-iris"}`} />
@@ -73,11 +97,11 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
           </ul>
         )}
 
-        {ledger.pending.length > 0 && (
+        {otherPending.length > 0 && (
           <>
-            <SectionHeader title="Awaiting confirmation" count={ledger.pending.length} />
+            <SectionHeader title="Awaiting confirmation" count={otherPending.length} />
             <ul className="surface divide-y divide-edge/10 overflow-hidden">
-              {ledger.pending.map((p) => (
+              {otherPending.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-3 p-4">
                   <HandCoins className="size-5 shrink-0 text-gold" />
                   <p className="min-w-0 flex-1 text-sm">
@@ -85,9 +109,7 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
                     <span className="num">{money(p.amountCents)}</span>
                     {p.note && <span className="text-muted"> · {p.note}</span>}
                   </p>
-                  {p.to.id === user.id ? (
-                    <RespondButtons paymentId={p.id} />
-                  ) : p.createdBy.id === user.id ? (
+                  {p.createdBy.id === user.id ? (
                     <CancelPaymentButton paymentId={p.id} />
                   ) : (
                     <span className="text-xs text-muted">Waiting on {firstName(p.to.name)}</span>

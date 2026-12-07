@@ -41,8 +41,8 @@ export function RespondButtons({ paymentId }: { paymentId: string }) {
       <button className="btn btn-yes btn-sm" disabled={pending} onClick={() => exec(() => respondToPayment(paymentId, true), { success: "Confirmed." })}>
         <Check className="size-4" /> Got it
       </button>
-      <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => exec(() => respondToPayment(paymentId, false), { success: "Marked as not received." })} aria-label="Not received">
-        <X className="size-4" />
+      <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => exec(() => respondToPayment(paymentId, false), { success: "Marked as not received." })}>
+        <X className="size-4" /> Didn&apos;t get it
       </button>
     </div>
   );

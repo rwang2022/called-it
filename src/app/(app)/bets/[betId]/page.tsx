@@ -100,6 +100,8 @@ export default async function BetPage({ params, searchParams }: Props) {
       phaseOf(raw, now) === "awaiting" &&
       (raw.claudeResolve === "none" || raw.claudeResolve === "pending"));
   const isNew = sp.new === "1";
+  // Something only this viewer can do right now: it goes straight under the slip on phones, not below the market.
+  const yourTurn = reviewCheck.ok || ((showCall || showClaudeFallback) && bet.status === "open" && bet.phase === "awaiting");
 
   const actionPanel = (
     <ActionPanel
@@ -166,7 +168,7 @@ export default async function BetPage({ params, searchParams }: Props) {
           split="md"
           bodyClassName="px-6 pb-7 pt-7 sm:px-10 sm:pb-9 sm:pt-9"
           stubClassName="px-6 py-6 sm:px-10 md:w-[232px] md:px-8 md:py-9"
-          stub={<BetStub bet={bet} now={now} mine={d.settlements.find((x) => x.userId === user.id)} />}
+          stub={<BetStub bet={bet} now={now} viewerId={user.id} mine={d.settlements.find((x) => x.userId === user.id)} />}
         >
           <p className="eyebrow" style={{ color: `oklch(var(--hue-text) ${bet.group.hue})` }}>
             {bet.kind === "challenge" ? "A challenge" : bet.kind === "multi" ? "Multiple choice" : "Yes or no"}
@@ -249,7 +251,7 @@ export default async function BetPage({ params, searchParams }: Props) {
                 <ExtendBetting betId={bet.id} closesAt={bet.closesAt} resolvesAt={bet.resolvesAt} takers={humanPositions.length} />
               </div>
             )}
-          <div className="order-3 empty:hidden lg:order-none">{actionPanel}</div>
+          <div className={`${yourTurn ? "order-1" : "order-3"} empty:hidden lg:order-none`}>{actionPanel}</div>
           {outlook && (
             <div className="order-3 lg:order-none">
               <RatingChecklist
@@ -291,7 +293,9 @@ export default async function BetPage({ params, searchParams }: Props) {
  */
 type MySettlement = { netCents: number; result: string };
 
-function BetStub({ bet, now, mine }: { bet: BetVM; now: number; mine?: MySettlement }) {
+function BetStub({ bet, now, viewerId, mine }: { bet: BetVM; now: number; viewerId: string; mine?: MySettlement }) {
+  const caller =
+    bet.judgeMode === "claude" ? "Claude" : bet.judge?.id === viewerId ? "you" : bet.judge ? firstName(bet.judge.name) : bet.creator.id === viewerId ? "you" : firstName(bet.creator.name);
   const cd = (to: number | null) => <Countdown to={to ?? now} serverNow={now} className="font-medium text-fg" />;
   const s =
     bet.phase === "open"
@@ -299,7 +303,7 @@ function BetStub({ bet, now, mine }: { bet: BetVM; now: number; mine?: MySettlem
       : bet.phase === "locked"
         ? { kicker: "Betting", word: "Closed", color: "var(--color-soft)", detail: <>result in {cd(bet.resolvesAt)}</> }
         : bet.phase === "awaiting"
-          ? { kicker: "The result", word: "Due", color: "var(--color-gold)", detail: <>waiting on the call</> }
+          ? { kicker: "The result", word: "Due", color: "var(--color-gold)", detail: caller === "you" ? <>your call to make</> : <>waiting on {caller}&apos;s call</> }
           : bet.phase === "proposed"
             ? { kicker: "The call", word: "Called", color: "var(--color-sky)", detail: <>final in {cd(bet.reviewDeadline)}</> }
             : bet.phase === "disputed"
@@ -343,7 +347,9 @@ function BetStub({ bet, now, mine }: { bet: BetVM; now: number; mine?: MySettlem
       ? bet.kind === "challenge"
         ? `${money(bet.stakeCents)} stake`
         : bet.customStakes
-          ? "Pick your stake"
+          ? bet.phase === "open"
+            ? "Pick your stake"
+            : "Varies"
           : `${money(bet.stakeCents)} each`
       : "Bragging rights";
   const serial = <p className="num shrink-0 text-xs tracking-[0.12em] text-faint">№ {ticketNumber(bet.id)}</p>;

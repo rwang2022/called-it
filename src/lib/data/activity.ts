@@ -39,12 +39,25 @@ export async function recentActivity(groupIds: string[], limit = 30) {
     .where(inArray(activity.groupId, groupIds))
     .orderBy(desc(activity.createdAt))
     .limit(limit);
-  const people = await usersById(rows.map((r) => r.actorId).filter((x): x is string => Boolean(x)));
-  return rows.map((r) => ({
-    ...r,
-    createdAt: r.createdAt.getTime(),
-    actor: r.actorId ? (people.get(r.actorId) ?? null) : null,
-  }));
+  // Payments name both people: "Alex says they paid Jo $20".
+  const party = (r: (typeof rows)[number], k: "from" | "to") => {
+    const v = (r.data as Record<string, unknown> | null)?.[k];
+    return typeof v === "string" ? v : null;
+  };
+  const people = await usersById(
+    rows.flatMap((r) => [r.actorId, party(r, "from"), party(r, "to")]).filter((x): x is string => Boolean(x)),
+  );
+  return rows.map((r) => {
+    const from = party(r, "from");
+    const to = party(r, "to");
+    return {
+      ...r,
+      createdAt: r.createdAt.getTime(),
+      actor: r.actorId ? (people.get(r.actorId) ?? null) : null,
+      payer: from ? (people.get(from) ?? null) : null,
+      payee: to ? (people.get(to) ?? null) : null,
+    };
+  });
 }
 
 export async function groupActivity(groupId: string, limit = 30) {
@@ -114,10 +127,23 @@ async function recentActivitySince(groupIds: string[], since: Date, limit: numbe
     .where(and(inArray(activity.groupId, groupIds), gte(activity.createdAt, since)))
     .orderBy(desc(activity.createdAt))
     .limit(limit);
-  const people = await usersById(rows.map((r) => r.actorId).filter((x): x is string => Boolean(x)));
-  return rows.map((r) => ({
-    ...r,
-    createdAt: r.createdAt.getTime(),
-    actor: r.actorId ? (people.get(r.actorId) ?? null) : null,
-  }));
+  // Payments name both people: "Alex says they paid Jo $20".
+  const party = (r: (typeof rows)[number], k: "from" | "to") => {
+    const v = (r.data as Record<string, unknown> | null)?.[k];
+    return typeof v === "string" ? v : null;
+  };
+  const people = await usersById(
+    rows.flatMap((r) => [r.actorId, party(r, "from"), party(r, "to")]).filter((x): x is string => Boolean(x)),
+  );
+  return rows.map((r) => {
+    const from = party(r, "from");
+    const to = party(r, "to");
+    return {
+      ...r,
+      createdAt: r.createdAt.getTime(),
+      actor: r.actorId ? (people.get(r.actorId) ?? null) : null,
+      payer: from ? (people.get(from) ?? null) : null,
+      payee: to ? (people.get(to) ?? null) : null,
+    };
+  });
 }

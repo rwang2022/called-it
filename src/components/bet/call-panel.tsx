@@ -73,12 +73,12 @@ export function CallPanel(p: CallPanelProps) {
         </div>
       ) : (
         <div className="space-y-2">
+          <p className="text-sm font-medium text-soft">Did each person do their task?</p>
           {p.participants.map((x) => (
-            <div key={x.positionId} className="flex items-center gap-3 rounded-xl border border-edge/[0.08] bg-edge/[0.02] p-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{x.name}</p>
-                <p className="truncate text-xs text-muted">{x.task}</p>
-              </div>
+            <div key={x.positionId} className="rounded-xl border border-edge/[0.08] bg-edge/[0.02] p-3">
+              <p className="text-sm font-semibold">{x.name}</p>
+              {x.task && <p className="mt-0.5 text-sm leading-snug text-muted">{x.task}</p>}
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
               {(["pass", "fail"] as const).map((r) => {
                 const on = results[x.positionId] === r;
                 return (
@@ -89,15 +89,17 @@ export function CallPanel(p: CallPanelProps) {
                       setChoice(null);
                       setResults((s) => ({ ...s, [x.positionId]: r }));
                     }}
-                    className={`grid size-10 place-items-center rounded-xl border transition-all ${
-                      on ? (r === "pass" ? "border-yes bg-yes/15 text-yes" : "border-no bg-no/15 text-no") : "border-edge/10 text-faint hover:text-fg"
+                    aria-pressed={on}
+                    className={`flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition-all ${
+                      on ? (r === "pass" ? "border-yes bg-yes/15 text-yes" : "border-no bg-no/15 text-no") : "border-edge/10 text-muted hover:text-fg"
                     }`}
-                    aria-label={`${x.name} ${r === "pass" ? "did it" : "failed"}`}
                   >
                     {r === "pass" ? <Check className="size-4" strokeWidth={3} /> : <X className="size-4" strokeWidth={3} />}
+                    {r === "pass" ? "Did it" : "Didn't"}
                   </button>
                 );
               })}
+              </div>
             </div>
           ))}
         </div>
