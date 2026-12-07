@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, Check, CircleHelp, Gavel, Globe, ListChecks, Plus, Swords, ToggleLeft, Trophy, Wallet, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, Gavel, Globe, ListChecks, Pencil, Plus, Swords, ToggleLeft, Trophy, Wallet, X } from "lucide-react";
 import { createBet, type CreateBetInput } from "@/lib/actions/bets";
-import { CATEGORIES, categoryOf, isCategory, type CategoryId } from "@/lib/categories";
+import { CATEGORIES, categoryOf, guessCategory, isCategory, type CategoryId } from "@/lib/categories";
 import { firstName, money, parseDollars } from "@/lib/format";
 import { Avatar, ClaudeGlyph } from "../ui/avatar";
 import { CategoryIcon } from "../ui/category";
@@ -18,8 +18,12 @@ type Member = { id: string; name: string; image: string | null };
 type G = { id: string; name: string; hue: number; members: Member[] };
 type Kind = "binary" | "multi" | "challenge";
 type JudgeMode = "creator" | "person" | "claude";
+type TermKey = "stakes" | "closes" | "resolves" | "judge" | "public" | "category" | "details";
 
-const STEPS = ["Type", "Question", "Stakes", "Timing", "Your pick"] as const;
+const STEPS = ["Question", "Your pick"] as const;
+/** The stakes and judge you used last time, so the next bet starts there. */
+const REMEMBER_KEY = "calledit:bet-terms";
+type Remembered = { stakeMode?: "money" | "bragging"; stakeText?: string; customStakes?: boolean; judgeMode?: JudgeMode; judgeId?: string | null; judgeGroup?: string };
 
 /* ——— time helpers (all in the viewer's local timezone) ——— */
 const H = 3_600_000;
@@ -60,6 +64,7 @@ const toLocalInput = (ms: number) => {
 };
 const fmt = (ms: number) =>
   new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(ms);
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** An earlier bet to start from ("Post it again"): everything but times and picks. */
 export type BetDraft = {
@@ -96,21 +101,24 @@ export function CreateBetWizard({
   draft?: BetDraft;
 }) {
   const [pending, exec] = useAction();
-  // A repost opens on the question, ready to review.
-  const [step, setStep] = useState(draft ? 1 : 0);
+  // A repost opens on the pick, ready to go. Challenges need your own task first.
+  const [step, setStep] = useState(draft && draft.kind !== "challenge" ? 1 : 0);
   const [dir, setDir] = useState(1);
   const [now] = useState(() => Date.now());
 
   const [groupId, setGroupId] = useState(initialGroupId);
-  const [kind, setKind] = useState<Kind | null>(draft?.kind ?? null);
+  const [kind, setKind] = useState<Kind>(draft?.kind ?? "binary");
   const [title, setTitle] = useState(draft?.title ?? "");
-  const [category, setCategory] = useState<CategoryId>(draft && isCategory(draft.category) ? draft.category : "fitness");
+  const [category, setCategory] = useState<CategoryId>(draft && isCategory(draft.category) ? draft.category : "other");
+  const [catTouched, setCatTouched] = useState(Boolean(draft));
   const [isPublic, setIsPublic] = useState(draft?.isPublic ?? false);
   const [publicTouched, setPublicTouched] = useState(Boolean(draft));
   const [options, setOptions] = useState<string[]>(draft?.options.length ? draft.options : ["", ""]);
   const [description, setDescription] = useState(draft?.description ?? "");
   const [criteria, setCriteria] = useState(draft?.criteria ?? "");
   const [subjectId, setSubjectId] = useState<string | null>(draft?.subjectId ?? null);
+  const [subjectOpen, setSubjectOpen] = useState(false);
+  const [dismissedSuggestion, setDismissedSuggestion] = useState<string | null>(null);
   /** Which option the subject must back; null = either side (unscored). */
   const [subjectSide, setSubjectSide] = useState<number | null>(draft ? draft.subjectSide : 0);
   const [opponentId, setOpponentId] = useState<string | null>(draft?.opponentId ?? null);
@@ -128,68 +136,124 @@ export function CreateBetWizard({
 
   const [joinNow, setJoinNow] = useState(true);
   const [myOption, setMyOption] = useState<number | null>(null);
-  const [myAmountText, setMyAmountText] = useState("20");
+  const [myAmountText, setMyAmountText] = useState(draft && draft.stakeCents > 0 ? String(draft.stakeCents / 100) : "20");
   const [confidence, setConfidence] = useState(70);
   const [note, setNote] = useState("");
+  const [open, setOpen] = useState<TermKey | null>(null);
 
   const group = groups.find((g) => g.id === groupId)!;
   const others = group.members.filter((m) => m.id !== me.id);
-  const cat = categoryOf(category);
+
+  // Start from the stakes and judge you used last time (after mount, so the server HTML matches).
+  /* eslint-disable react-hooks/set-state-in-effect -- one-time read of localStorage, which the server can't see */
+  useEffect(() => {
+    if (draft) return;
+    let r: Remembered;
+    try {
+      r = JSON.parse(localStorage.getItem(REMEMBER_KEY) ?? "{}");
+    } catch {
+      return;
+    }
+    if (r.stakeMode === "money" || r.stakeMode === "bragging") setStakeMode(r.stakeMode);
+    if (r.stakeText && parseDollars(r.stakeText)) {
+      setStakeText(r.stakeText);
+      setMyAmountText(r.stakeText);
+    }
+    if (typeof r.customStakes === "boolean") setCustomStakes(r.customStakes);
+    if (r.judgeMode === "claude") setJudgeMode("claude");
+    else if (r.judgeMode === "person" && r.judgeGroup === initialGroupId && r.judgeId && groups.find((g) => g.id === initialGroupId)?.members.some((m) => m.id === r.judgeId && m.id !== me.id)) {
+      setJudgeMode("person");
+      setJudgeId(r.judgeId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  /* ——— derived ——— */
+  // Friends' names say nothing about the topic ("Bill", "Mark"), so they don't count toward the guess.
+  const titleSansNames = useMemo(() => {
+    let t = title;
+    for (const m of group.members) {
+      const f = firstName(m.name);
+      if (f.length > 1) t = t.replace(new RegExp(`\\b${escapeRe(f)}\\b`, "gi"), " ");
+    }
+    return t;
+  }, [title, group.members]);
+  const guessed = useMemo(() => guessCategory(titleSansNames), [titleSansNames]);
+  const effCategory: CategoryId = catTouched ? category : (guessed ?? "other");
+  const cat = categoryOf(effCategory);
+  const effPublic = kind !== "challenge" && (publicTouched ? isPublic : cat.publicByDefault);
+  const claudeJudgeAllowed = effPublic && claudeOn;
+  // A Claude judge falls back to you while the bet isn't public; turn public back on and it returns.
+  const effJudge: JudgeMode = judgeMode === "claude" && !claudeJudgeAllowed ? "creator" : judgeMode;
+
   const stakeCents = parseDollars(stakeText) ?? 0;
   const myAmount = stakeMode === "money" ? (customStakes && kind !== "challenge" ? (parseDollars(myAmountText) ?? 0) : stakeCents) : 0;
   const optionLabels = useMemo(() => (kind === "binary" ? ["Yes", "No"] : options.map((o) => o.trim())), [kind, options]);
   const subjectIsMe = subjectId === me.id;
-  // An assigned side past the end of the options (they were edited) falls back to the first.
   // Your pick is at least as likely as the average option: 50% on yes/no, 34% with three.
-  const minConf = minConfidence(kind ?? "binary", optionLabels.filter(Boolean).length);
+  const minConf = minConfidence(kind, optionLabels.filter(Boolean).length);
+  // An assigned side past the end of the options (they were edited) falls back to the first.
   const effectiveSide = subjectSide !== null && subjectSide >= optionLabels.length ? 0 : subjectSide;
-  const effectivePublic = kind !== "challenge" && isPublic;
-  const claudeJudgeAllowed = effectivePublic && claudeOn;
+  const nameOf = (id: string | null) => firstName(group.members.find((m) => m.id === id)?.name ?? "—");
 
-  const setCat = (c: CategoryId) => {
-    setCategory(c);
-    if (!publicTouched) setIsPublic(categoryOf(c).publicByDefault);
-  };
+  // "Will Sam do a pull-up?": offer to make it about Sam.
+  const suggested = useMemo(() => {
+    if (kind === "challenge" || subjectId || subjectOpen) return null;
+    return (
+      others.find((m) => {
+        const f = firstName(m.name);
+        return f.length > 1 && m.id !== dismissedSuggestion && new RegExp(`\\b${escapeRe(f)}\\b`, "i").test(title);
+      }) ?? null
+    );
+  }, [kind, subjectId, subjectOpen, others, title, dismissedSuggestion]);
 
   const optionsOk =
     optionLabels.filter(Boolean).length >= 2 &&
     !optionLabels.some((o) => !o) &&
     new Set(optionLabels.map((o) => o.toLowerCase())).size === optionLabels.length;
 
-  /* ——— validation per step ——— */
-  const problems = useMemo(() => {
-    const p: Record<number, string | null> = {};
-    p[0] = kind ? null : "Pick a type of bet.";
-    if (title.trim().length < 5) p[1] = kind === "challenge" ? "Name the challenge (5+ characters)." : "Write the question (5+ characters).";
-    else if (kind === "multi" && optionLabels.filter(Boolean).length < 2) p[1] = "Add at least two options.";
-    else if (kind === "multi" && new Set(optionLabels.map((o) => o.toLowerCase())).size !== optionLabels.length) p[1] = "Options must be different.";
-    else if (kind === "multi" && optionLabels.some((o) => !o)) p[1] = "Fill in or remove empty options.";
-    else if (kind === "challenge" && !myTask.trim()) p[1] = "Describe your side of the challenge.";
-    else p[1] = null;
-    p[2] = stakeMode === "money" && (stakeCents < 100 || stakeCents > 1_000_000) ? "Stakes must be between $1 and $10,000." : null;
-    if (closesAt < now + 5 * 60 * 1000) p[3] = "Betting should stay open at least 5 more minutes.";
-    else if (resolvesAt < closesAt) p[3] = "The result date can't be before betting closes.";
-    else if (judgeMode === "person" && !judgeId) p[3] = "Choose a judge.";
-    else if (judgeMode === "creator" && subjectIsMe) p[3] = "The bet is about you, so pick a neutral judge.";
-    else if (judgeMode === "person" && judgeId && judgeId === subjectId) p[3] = "The person it's about can't judge it.";
-    else if (judgeMode === "person" && kind === "challenge" && judgeId === opponentId) p[3] = "Your opponent can't also judge.";
-    else if (judgeMode === "claude" && !claudeJudgeAllowed) p[3] = "Claude can only judge public events.";
-    else p[3] = null;
-    if (joinNow || kind === "challenge") {
-      if (kind !== "challenge" && myOption === null) p[4] = kind === "binary" ? "Pick Yes or No (or choose Just hosting)." : "Pick an option (or choose Just hosting).";
-      else if (subjectIsMe && kind !== "challenge" && effectiveSide !== null && myOption !== effectiveSide) p[4] = "It's about you: pick the side you assigned yourself.";
-      else if (stakeMode === "money" && customStakes && kind !== "challenge" && (myAmount < 100 || myAmount > 1_000_000)) p[4] = "Your stake must be between $1 and $10,000.";
-      else if (judgeMode === "person" && judgeId === me.id) p[4] = "Judges can't bet.";
-      else p[4] = null;
-    } else p[4] = null;
-    return p;
-  }, [kind, title, optionLabels, myTask, stakeMode, stakeCents, closesAt, resolvesAt, judgeMode, judgeId, subjectIsMe, subjectId, opponentId, claudeJudgeAllowed, joinNow, myOption, customStakes, myAmount, me.id, now, effectiveSide]);
+  /* ——— validation ——— */
+  const questionProblem = (() => {
+    if (title.trim().length < 5) return kind === "challenge" ? "Name the challenge (5+ characters)." : "Write the question (5+ characters).";
+    if (kind === "multi" && optionLabels.filter(Boolean).length < 2) return "Add at least two options.";
+    if (kind === "multi" && new Set(optionLabels.map((o) => o.toLowerCase())).size !== optionLabels.length) return "Options must be different.";
+    if (kind === "multi" && optionLabels.some((o) => !o)) return "Fill in or remove empty options.";
+    if (kind === "challenge" && !myTask.trim()) return "Describe your side of the challenge.";
+    return null;
+  })();
+  const pickProblem = (() => {
+    if (!joinNow && kind !== "challenge") return null;
+    if (kind !== "challenge" && myOption === null) return kind === "binary" ? "Pick Yes or No (or just host it)." : "Pick an option (or just host it).";
+    if (subjectIsMe && kind !== "challenge" && effectiveSide !== null && myOption !== effectiveSide) return "It's about you: pick the side you assigned yourself.";
+    if (stakeMode === "money" && customStakes && kind !== "challenge" && (myAmount < 100 || myAmount > 1_000_000)) return "Your stake must be between $1 and $10,000.";
+    return null;
+  })();
+  const termProblem = ((): { key: TermKey; msg: string } | null => {
+    if (stakeMode === "money" && (stakeCents < 100 || stakeCents > 1_000_000)) return { key: "stakes", msg: "Stakes must be between $1 and $10,000." };
+    if (closesAt < now + 5 * 60 * 1000) return { key: "closes", msg: "Betting should stay open at least 5 more minutes." };
+    if (resolvesAt < closesAt) return { key: "resolves", msg: "The result date can't be before betting closes." };
+    if (effJudge === "person" && !judgeId) return { key: "judge", msg: "Choose a judge." };
+    if (effJudge === "creator" && subjectIsMe) return { key: "judge", msg: "The bet is about you, so pick a neutral judge." };
+    if (effJudge === "person" && judgeId && judgeId === subjectId) return { key: "judge", msg: "The person it's about can't judge it." };
+    if (effJudge === "person" && kind === "challenge" && judgeId === opponentId) return { key: "judge", msg: "Your opponent can't also judge." };
+    return null;
+  })();
+  const problem = step === 0 ? questionProblem : (questionProblem ?? pickProblem ?? termProblem?.msg ?? null);
+
+  // A term that needs fixing opens itself, once; you can still close it.
+  const watchKey = step === 1 ? (termProblem?.key ?? null) : null;
+  const [seenKey, setSeenKey] = useState<TermKey | null>(null);
+  if (watchKey !== seenKey) {
+    setSeenKey(watchKey);
+    if (watchKey) setOpen(watchKey);
+  }
 
   const go = (to: number) => {
     setDir(to > step ? 1 : -1);
     setStep(to);
   };
-  // Each step starts at its top (back button and progress in view), not wherever the last one was scrolled.
+  // Each screen starts at its top (back button in view), not wherever the last one was scrolled.
   const firstRender = useRef(true);
   useEffect(() => {
     if (firstRender.current) {
@@ -199,15 +263,32 @@ export function CreateBetWizard({
     window.scrollTo({ top: 0 });
   }, [step]);
 
+  const changeGroup = (id: string) => {
+    setGroupId(id);
+    setSubjectId(null);
+    setJudgeId(null);
+    setOpponentId(null);
+    if (judgeMode === "person") setJudgeMode("creator");
+  };
+  const setStake = (v: string) => {
+    const clean = v.replace(/[^\d.]/g, "");
+    setStakeText(clean);
+    setMyAmountText(clean);
+  };
+
   const submit = () => {
+    try {
+      const r: Remembered = { stakeMode, stakeText, customStakes, judgeMode: effJudge, judgeId: effJudge === "person" ? judgeId : null, judgeGroup: groupId };
+      localStorage.setItem(REMEMBER_KEY, JSON.stringify(r));
+    } catch {}
     const payload: CreateBetInput = {
       groupId,
-      kind: kind!,
+      kind,
       title: title.trim(),
       description: description.trim() || null,
       criteria: criteria.trim() || null,
-      category,
-      isPublic: effectivePublic,
+      category: effCategory,
+      isPublic: effPublic,
       options: kind === "multi" ? optionLabels : [],
       stakeMode,
       stakeCents: stakeMode === "money" ? stakeCents : 0,
@@ -216,8 +297,8 @@ export function CreateBetWizard({
       subjectSide: kind === "challenge" || !subjectId ? 0 : effectiveSide,
       closesAt,
       resolvesAt,
-      judgeMode,
-      judgeId: judgeMode === "person" ? judgeId : null,
+      judgeMode: effJudge,
+      judgeId: effJudge === "person" ? judgeId : null,
       opponentId: kind === "challenge" ? opponentId : null,
       opponentTask: kind === "challenge" ? opponentTask.trim() || null : null,
       mine:
@@ -234,14 +315,25 @@ export function CreateBetWizard({
     exec(() => createBet(payload));
   };
 
-  const canNext = !problems[step];
   const last = step === STEPS.length - 1;
+  const toggle = (k: TermKey) => setOpen((o) => (o === k ? null : k));
+  const unrated = closesAt - now < MIN_OPEN_MS;
+
+  const stakesValue =
+    stakeMode === "bragging"
+      ? "Bragging rights"
+      : kind === "challenge"
+        ? `Whoever fails pays ${money(stakeCents)}`
+        : customStakes
+          ? `Bet what you like · ${money(stakeCents)} suggested`
+          : `${money(stakeCents)} each`;
+  const judgeValue = effJudge === "creator" ? "You" : effJudge === "claude" ? "Claude" : judgeId ? nameOf(judgeId) : "Choose…";
 
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-6 flex items-center gap-3">
         {step > 0 ? (
-          <button className="btn btn-ghost btn-sm px-2.5" onClick={() => go(step - 1)} aria-label="Back">
+          <button className="btn btn-ghost btn-sm px-2.5" onClick={() => go(step - 1)} aria-label="Back to the question">
             <ArrowLeft className="size-4" />
           </button>
         ) : (
@@ -274,49 +366,50 @@ export function CreateBetWizard({
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
           {step === 0 && (
-            <Step title="What kind of bet?" sub="Pick the shape. Any number of friends can join either side.">
-              {groups.length > 1 && (
-                <div className="mb-6">
-                  <p className="label">Group</p>
-                  <div className="flex flex-wrap gap-2">
-                    {groups.map((g) => (
-                      <button
-                        key={g.id}
-                        onClick={() => {
-                          setGroupId(g.id);
-                          setSubjectId(null);
-                          setJudgeId(null);
-                          setOpponentId(null);
-                        }}
-                        className={`btn btn-sm shrink-0 ${g.id === groupId ? "btn-light" : "btn-ghost"}`}
-                      >
-                        {g.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              <FieldLabel done={Boolean(kind)} required>
-                Type of bet
-              </FieldLabel>
-              <div className="grid gap-3">
-                <KindCard on={kind === "binary"} onClick={() => setKind("binary")} icon={<ToggleLeft className="size-6" />} hue={150} title="Yes or no" example="“Will Sam do a pull-up by Dec 31?”" />
-                <KindCard on={kind === "multi"} onClick={() => setKind("multi")} icon={<ListChecks className="size-6" />} hue={210} title="Multiple choice" example="“Who wins the election?” · “Which film takes Best Picture?”" />
-                <KindCard
-                  on={kind === "challenge"}
-                  onClick={() => setKind("challenge")}
-                  icon={<Swords className="size-6" />}
-                  hue={268}
-                  title="Head-to-head challenge"
-                  example="“You do 50 push-ups, I run a sub-25 5K. Whoever can't, pays the other.”"
-                />
-              </div>
-            </Step>
-          )}
-
-          {step === 1 && (
-            <Step title={kind === "challenge" ? "Set the challenge" : "What's the question?"} sub={kind === "binary" ? "Phrase it so YES means it happens." : undefined}>
+            <Step title={kind === "challenge" ? "Set the challenge" : "What's the bet?"}>
               <div className="space-y-6">
+                {groups.length > 1 && (
+                  <div>
+                    <p className="label">Group</p>
+                    <div className="flex flex-wrap gap-2">
+                      {groups.map((g) => (
+                        <button
+                          key={g.id}
+                          onClick={() => changeGroup(g.id)}
+                          aria-pressed={g.id === groupId}
+                          className={`btn btn-sm shrink-0 ${g.id === groupId ? "btn-light" : "btn-ghost"}`}
+                        >
+                          {g.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div role="radiogroup" aria-label="Type of bet" className="grid grid-cols-3 gap-1 rounded-2xl border border-edge/15 bg-ink-900 p-1">
+                  {(
+                    [
+                      ["binary", "Yes / No", <ToggleLeft key="b" className="size-4" />],
+                      ["multi", "Multiple choice", <ListChecks key="m" className="size-4" />],
+                      ["challenge", "Challenge", <Swords key="c" className="size-4" />],
+                    ] as [Kind, string, React.ReactNode][]
+                  ).map(([k, label, icon]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="radio"
+                      aria-checked={kind === k}
+                      onClick={() => setKind(k)}
+                      className={`flex h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-[0.8rem] font-semibold transition-colors sm:text-sm ${
+                        kind === k ? "bg-iris/15 text-fg ring-1 ring-iris/60" : "text-muted hover:text-fg"
+                      }`}
+                    >
+                      <span className="hidden sm:inline">{icon}</span>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
                 <div>
                   <FieldLabel htmlFor="title" done={title.trim().length >= 5} required>
                     {kind === "challenge" ? "Name it" : "Question"}
@@ -325,28 +418,17 @@ export function CreateBetWizard({
                     id="title"
                     rows={2}
                     maxLength={140}
+                    autoFocus={!draft}
                     className="input display !text-[1.6rem] !leading-tight"
-                    placeholder={kind === "challenge" ? "Push-ups vs. 5K: loser buys dinner" : cat.examples[0]}
+                    placeholder={
+                      kind === "challenge" ? "Push-ups vs. 5K: loser buys dinner" : kind === "multi" ? "Who wins the Super Bowl?" : "Will Sam do a pull-up by Dec 31?"
+                    }
                     value={title}
                     onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
                   />
-                  <p className="num mt-1 text-right text-xs text-faint">{title.length}/140</p>
-                </div>
-                <div>
-                  <p className="label">
-                    Category <span className="font-normal text-faint">(for stats and filters)</span>
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {CATEGORIES.map((c) => (
-                      <button
-                        key={c.id}
-                        onClick={() => setCat(c.id)}
-                        className={`chip h-9 px-3 text-[0.82rem] transition-colors ${category === c.id ? "text-fg" : "hover:text-fg"}`}
-                        style={category === c.id ? { background: `oklch(0.78 0.13 ${c.hue} / .16)`, borderColor: `oklch(0.78 0.13 ${c.hue} / .5)` } : undefined}
-                      >
-                        <CategoryIcon id={c.id} className="size-3.5" /> {c.label}
-                      </button>
-                    ))}
+                  <div className="mt-1 flex justify-between gap-3 text-xs">
+                    <span className="text-faint">{kind === "binary" ? "Phrase it so Yes means it happens." : kind === "challenge" ? "Each of you does a task. Whoever fails pays." : ""}</span>
+                    <span className="num text-faint">{title.length}/140</span>
                   </div>
                 </div>
 
@@ -363,11 +445,12 @@ export function CreateBetWizard({
                             className="input"
                             maxLength={60}
                             value={o}
+                            aria-label={`Option ${i + 1}`}
                             placeholder={`Option ${i + 1}`}
                             onChange={(e) => setOptions((xs) => xs.map((x, j) => (j === i ? e.target.value : x)))}
                           />
                           {options.length > 2 && (
-                            <button className="btn btn-ghost h-12 w-12 shrink-0 px-0" onClick={() => setOptions((xs) => xs.filter((_, j) => j !== i))} aria-label="Remove option">
+                            <button className="btn btn-ghost h-12 w-12 shrink-0 px-0" onClick={() => setOptions((xs) => xs.filter((_, j) => j !== i))} aria-label={`Remove option ${i + 1}`}>
                               <X className="size-4" />
                             </button>
                           )}
@@ -398,7 +481,7 @@ export function CreateBetWizard({
                     {opponentId && (
                       <div>
                         <label className="label" htmlFor="optask">
-                          Suggested task for {firstName(others.find((o) => o.id === opponentId)?.name ?? "them")}
+                          Suggested task for {nameOf(opponentId)}
                         </label>
                         <input id="optask" className="input" maxLength={200} value={opponentTask} onChange={(e) => setOpponentTask(e.target.value)} placeholder="50 unbroken push-ups" />
                         <p className="hint mt-1.5">They confirm (or change) their task when they accept. Nobody is signed up without saying yes.</p>
@@ -407,38 +490,68 @@ export function CreateBetWizard({
                   </div>
                 )}
 
-                {kind !== "challenge" && (
-                  <div>
-                    <p className="label">Is it about someone here? <span className="font-normal text-faint">(optional)</span></p>
-                    <PeoplePicker people={group.members} value={subjectId} onChange={setSubjectId} allowNone noneLabel="No one" meId={me.id} />
-                    {subjectId && (
-                      <div className="mt-4">
-                        <p className="label">{subjectIsMe ? "Which side do you back?" : `Which side does ${firstName(group.members.find((m) => m.id === subjectId)?.name ?? "they")} back?`}</p>
-                        <div className="flex flex-wrap gap-2">
-                          {[...optionLabels.map((o, i) => ({ key: i as number | null, label: o || `Option ${i + 1}` })), { key: null as number | null, label: "Either side" }].map((o) => (
-                            <button
-                              key={String(o.key)}
-                              type="button"
-                              onClick={() => setSubjectSide(o.key)}
-                              className={`chip h-9 px-3 text-[0.82rem] transition-colors ${effectiveSide === o.key ? "border-iris/60 bg-iris/10 text-fg" : "hover:text-fg"}`}
-                            >
-                              {o.label}
-                            </button>
-                          ))}
-                        </div>
-                        <p className="hint mt-2">
-                          {effectiveSide === null
-                            ? "They can pick either side, out in the open, but it won't count toward their score."
-                            : "That's their commitment: they can only bet that side, and it counts toward their score like any pick."}
-                        </p>
+                {kind !== "challenge" &&
+                  (subjectId || subjectOpen ? (
+                    <div>
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <p className="label mb-0">Who is it about?</p>
+                        <button
+                          type="button"
+                          className="text-xs text-muted hover:text-fg"
+                          onClick={() => {
+                            setSubjectId(null);
+                            setSubjectOpen(false);
+                            if (subjectId) setDismissedSuggestion(subjectId);
+                          }}
+                        >
+                          Not about anyone
+                        </button>
                       </div>
-                    )}
-                  </div>
-                )}
+                      <PeoplePicker people={group.members} value={subjectId} onChange={setSubjectId} meId={me.id} />
+                      {subjectId && (
+                        <div className="mt-4">
+                          <p className="label">{subjectIsMe ? "Which side do you back?" : `Which side does ${nameOf(subjectId)} back?`}</p>
+                          <div className="flex flex-wrap gap-2">
+                            {[...optionLabels.map((o, i) => ({ key: i as number | null, label: o || `Option ${i + 1}` })), { key: null as number | null, label: "Either side" }].map((o) => (
+                              <button
+                                key={String(o.key)}
+                                type="button"
+                                aria-pressed={effectiveSide === o.key}
+                                onClick={() => setSubjectSide(o.key)}
+                                className={`chip h-9 px-3 text-[0.82rem] transition-colors ${effectiveSide === o.key ? "border-iris/60 bg-iris/10 text-fg" : "hover:text-fg"}`}
+                              >
+                                {o.label}
+                              </button>
+                            ))}
+                          </div>
+                          <p className="hint mt-2">
+                            {effectiveSide === null
+                              ? "They can pick either side, out in the open, but it won't count toward their score."
+                              : "That's their commitment: they can only bet that side, and it counts toward their score like any pick."}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ) : suggested ? (
+                    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-iris/30 bg-iris/[0.06] p-3">
+                      <Avatar user={suggested} size="sm" />
+                      <span className="mr-auto text-sm">Is this about {nameOf(suggested.id)}?</span>
+                      <button type="button" className="btn btn-light btn-sm" onClick={() => setSubjectId(suggested.id)}>
+                        Yes
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDismissedSuggestion(suggested.id)}>
+                        No
+                      </button>
+                    </div>
+                  ) : (
+                    <button type="button" className="text-sm text-muted hover:text-fg" onClick={() => setSubjectOpen(true)}>
+                      + It&apos;s about someone here
+                    </button>
+                  ))}
 
                 <div>
                   <label className="label" htmlFor="criteria">
-                    How will we know? <span className="font-normal text-faint">(strongly recommended)</span>
+                    How will we know? <span className="font-normal text-faint">(recommended)</span>
                   </label>
                   <textarea
                     id="criteria"
@@ -447,207 +560,69 @@ export function CreateBetWizard({
                     className="input"
                     value={criteria}
                     onChange={(e) => setCriteria(e.target.value)}
-                    placeholder={kind === "challenge" ? "Video proof in the group chat. Strava counts for runs." : "e.g. Official closing price on Dec 31 per Nasdaq. Video evidence for fitness."}
+                    placeholder={kind === "challenge" ? "Video proof in the group chat. Strava counts for runs." : "e.g. Official closing price per Nasdaq. Video for fitness."}
                   />
                   <p className="hint mt-1.5">Most disputes come from vague bets. Name the source and the exact line.</p>
                 </div>
-
-                <details className="group">
-                  <summary className="cursor-pointer list-none text-sm text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
-                    + Add details
-                  </summary>
-                  <textarea rows={3} maxLength={1000} className="input mt-2" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Context, backstory, smack talk…" />
-                </details>
-
-                {kind !== "challenge" && (
-                  <Toggle
-                    on={isPublic}
-                    onChange={(v) => {
-                      setPublicTouched(true);
-                      setIsPublic(v);
-                      if (!v && judgeMode === "claude") setJudgeMode("creator");
-                    }}
-                    icon={<Globe className="size-5" />}
-                    title="About a public event"
-                    sub={
-                      claudeOn
-                        ? "Markets, sports, politics, weather… Claude researches the web and locks in a sealed pick, and can act as the oracle."
-                        : "Markets, sports, politics, weather… (Claude would play here, but it isn't connected on this server.)"
-                    }
-                  />
-                )}
               </div>
             </Step>
           )}
 
-          {step === 2 && (
-            <Step title="What's on the line?">
+          {step === 1 && (
+            <Step title={kind === "challenge" ? "Confirm your side" : "Your pick"}>
               <div className="space-y-6">
-                <div className="grid grid-cols-2 gap-3">
-                  <Choice on={stakeMode === "money"} onClick={() => setStakeMode("money")} icon={<Wallet className="size-5" />} title="Real money" sub="Tracked as IOUs. Settle up later." />
-                  <Choice on={stakeMode === "bragging"} onClick={() => setStakeMode("bragging")} icon={<Trophy className="size-5" />} title="Bragging rights" sub="Still counts on the leaderboard." />
-                </div>
-                {stakeMode === "money" && (
-                  <>
-                    {kind !== "challenge" && (
-                      <div>
-                      <p className="label">How much does each person put in?</p>
-                      <div className="grid grid-cols-2 gap-3">
-                        <Choice on={customStakes} onClick={() => setCustomStakes(true)} title="Pick your own" sub="Bet what you like. Nobody pays you more than you risked." />
-                        <Choice on={!customStakes} onClick={() => setCustomStakes(false)} title="Same for everyone" sub="Everyone puts in the same amount." />
-                      </div>
-                      </div>
-                    )}
-                    <div>
-                      <FieldLabel htmlFor="stake" done={!problems[2]} required>
-                        {kind === "challenge" ? "Whoever fails pays" : customStakes ? "Suggested stake" : "Everyone puts in"}
-                      </FieldLabel>
-                      <div className="relative">
-                        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xl text-muted">$</span>
-                        <input
-                          id="stake"
-                          inputMode="decimal"
-                          className="input num !h-16 pl-9 !text-3xl"
-                          value={stakeText}
-                          onChange={(e) => {
-                            setStakeText(e.target.value.replace(/[^\d.]/g, ""));
-                            setMyAmountText(e.target.value.replace(/[^\d.]/g, ""));
-                          }}
-                        />
-                      </div>
-                      <div className="mt-2 flex gap-1.5">
-                        {[5, 10, 20, 50, 100].map((v) => (
-                          <button
-                            key={v}
-                            className={`btn btn-sm num flex-1 px-0 ${Number(stakeText) === v ? "btn-light" : "btn-ghost"}`}
-                            aria-pressed={Number(stakeText) === v}
-                            onClick={() => {
-                              setStakeText(String(v));
-                              setMyAmountText(String(v));
-                            }}
-                          >
-                            ${v}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <p className="hint flex gap-2">
-                      <CircleHelp className="mt-0.5 size-4 shrink-0" />
-                      Called It never touches money. It tracks who owes whom and works out the fewest payments to settle up.
+                <button type="button" onClick={() => go(0)} className="surface surface-hover flex w-full items-start gap-3 p-4 text-left">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs text-muted">
+                      {group.name} · {kind === "binary" ? "Yes / No" : kind === "multi" ? "Multiple choice" : "Challenge"}
+                      {subjectId ? ` · about ${subjectIsMe ? "you" : nameOf(subjectId)}` : ""}
+                    </span>
+                    <span className="display mt-0.5 block text-[1.4rem] leading-tight">{title}</span>
+                  </span>
+                  <Pencil className="mt-1 size-4 shrink-0 text-muted" aria-hidden />
+                  <span className="sr-only">Edit the question</span>
+                </button>
+
+                {kind === "challenge" ? (
+                  <div className="surface p-4">
+                    <p className="text-sm text-muted">Your task</p>
+                    <p className="display text-[1.8rem]">{myTask}</p>
+                    <p className="mt-1 text-sm text-muted">
+                      vs {opponentId ? `${nameOf(opponentId)}${opponentTask.trim() ? ` (${opponentTask.trim()})` : ""}` : "anyone who accepts"}
                     </p>
-                  </>
-                )}
-              </div>
-            </Step>
-          )}
-
-          {step === 3 && (
-            <Step title="Timing & judging">
-              <div className="space-y-7">
-                <TimeField
-                  label={kind === "challenge" ? "When's the deadline to do it?" : "When will we know the answer?"}
-                  value={resolvesAt}
-                  presets={presetsResolve(now)}
-                  onChange={(v) => {
-                    setResolvesAt(v);
-                    if (closesAt > v) setClosesAt(v);
-                  }}
-                />
-                <TimeField
-                  label={kind === "challenge" ? "Last chance to accept" : "When does betting close?"}
-                  hint={
-                    kind === "challenge"
-                      ? "After this nobody new can join, and everyone's task is locked in."
-                      : "Close it before anyone could know the answer. Positions lock at this time."
-                  }
-                  value={closesAt}
-                  presets={[...presetsClose(now).filter((p) => p.at <= resolvesAt), { label: "When result is due", at: resolvesAt }]}
-                  onChange={setClosesAt}
-                />
-                {closesAt - now < MIN_OPEN_MS && (
-                  <p className="-mt-3 rounded-xl border border-gold/40 bg-gold/[0.07] px-3 py-2 text-xs text-gold">
-                    Betting closes in under an hour, so this one will be unrated: fine for fun, but it won&apos;t count toward anyone&apos;s forecasting score.
-                  </p>
-                )}
-                <div>
-                  <p className="label">Who judges the outcome?</p>
-                  <div className="grid gap-2">
-                    <JudgeOption on={judgeMode === "creator"} disabled={subjectIsMe} onClick={() => setJudgeMode("creator")} icon={<Avatar user={me} size="sm" />} title="Me" sub={subjectIsMe ? "Not allowed — the bet is about you." : "You call it; everyone gets 24h to dispute."} />
-                    {judgeMode === "creator" && kind !== "challenge" && (
-                      <div className="rounded-xl border border-gold/40 bg-gold/[0.07] p-3.5">
-                        <p className="text-[0.84rem] leading-snug text-gold">
-                          Judging a bet you&apos;re also in? Fine, but your own pick only counts for scores once someone on the other side
-                          agrees with your call.
-                        </p>
-                        <div className="mt-2.5 flex flex-wrap gap-2">
-                          {claudeJudgeAllowed && (
-                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setJudgeMode("claude")}>
-                              Let Claude judge
-                            </button>
-                          )}
-                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setJudgeMode("person")}>
-                            Pick a neutral friend
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                    <JudgeOption on={judgeMode === "person"} onClick={() => setJudgeMode("person")} icon={<Gavel className="size-5 text-gold" />} title="A neutral friend" sub="They can't bet on it. Best for anything subjective." />
-                    {kind !== "challenge" && (
-                      <JudgeOption
-                        on={judgeMode === "claude"}
-                        disabled={!claudeJudgeAllowed}
-                        onClick={() => setJudgeMode("claude")}
-                        icon={<span className="inline-block size-7 shrink-0"><ClaudeGlyph /></span>}
-                        title="Claude, the oracle"
-                        sub={claudeJudgeAllowed ? "Looks up the result with sources when it's due. Disputes still go to a vote." : "Only for public events with Claude connected."}
-                      />
-                    )}
                   </div>
-                  {judgeMode === "person" && (
-                    <div className="mt-3">
-                      <PeoplePicker people={others.filter((m) => m.id !== subjectId && m.id !== opponentId)} value={judgeId} onChange={setJudgeId} />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </Step>
-          )}
-
-          {step === 4 && (
-            <Step title={kind === "challenge" ? "Confirm your side" : "Your pick"} sub={kind === "challenge" ? undefined : "Put your money where your mouth is — or just host."}>
-              <div className="space-y-6">
-                {kind !== "challenge" && (
-                  <div className="grid grid-cols-2 gap-3">
-                    <Choice on={joinNow} onClick={() => setJoinNow(true)} title="I'm in" sub="Take a side now." />
-                    <Choice on={!joinNow} disabled={judgeMode === "person" && judgeId === me.id} onClick={() => setJoinNow(false)} title="Just hosting" sub="Post it and watch." />
+                ) : joinNow ? (
+                  <div>
+                    <FieldLabel done={myOption !== null} required aside={
+                      <button type="button" className="text-xs text-muted hover:text-fg" onClick={() => setJoinNow(false)}>
+                        Just host it
+                      </button>
+                    }>
+                      {kind === "binary" ? "Yes or No?" : "Your pick"}
+                    </FieldLabel>
+                    <SidePicker
+                      isBlocked={(i) => subjectIsMe && effectiveSide !== null && i !== effectiveSide}
+                      kind={kind}
+                      options={optionLabels.map((o, i) => ({ key: i, label: o }))}
+                      value={myOption}
+                      onChange={(k) => setMyOption(Number(k))}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-edge/15 bg-ink-900 p-4">
+                    <p className="mr-auto text-sm text-soft">You&apos;re just hosting: you post it and watch, no side.</p>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setJoinNow(true)}>
+                      Take a side
+                    </button>
                   </div>
                 )}
+
                 {(joinNow || kind === "challenge") && (
                   <>
-                    {kind !== "challenge" && (
-                      <div>
-                        <FieldLabel done={myOption !== null} required>
-                          {kind === "binary" ? "Your side: Yes or No?" : "Your pick"}
-                        </FieldLabel>
-                        <SidePicker
-                          isBlocked={(i) => subjectIsMe && effectiveSide !== null && i !== effectiveSide}
-                          kind={kind!}
-                          options={optionLabels.map((o, i) => ({ key: i, label: o }))}
-                          value={myOption}
-                          onChange={(k) => setMyOption(Number(k))}
-                        />
-                      </div>
-                    )}
-                    {kind === "challenge" && (
-                      <div className="surface p-4">
-                        <p className="text-sm text-muted">Your task</p>
-                        <p className="display text-[1.8rem]">{myTask}</p>
-                      </div>
-                    )}
                     {stakeMode === "money" && customStakes && kind !== "challenge" && (
                       <div>
                         <FieldLabel htmlFor="myamt" done={myAmount >= 100 && myAmount <= 1_000_000} required>
-                          How much are you putting in?
+                          You put in
                         </FieldLabel>
                         <div className="relative">
                           <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted">$</span>
@@ -657,10 +632,11 @@ export function CreateBetWizard({
                     )}
                     <div>
                       <div className="mb-1 flex items-baseline justify-between">
-                        <span className="label mb-0">{kind === "challenge" ? "Chance you'll pull it off" : "How sure are you?"}</span>
+                        <label htmlFor="conf" className="label mb-0">{kind === "challenge" ? "Chance you'll pull it off" : "How sure are you?"}</label>
                         <span className="display num text-[2.2rem] leading-none text-iris">{Math.max(minConf, confidence)}%</span>
                       </div>
                       <input
+                        id="conf"
                         type="range"
                         className="range"
                         min={minConf}
@@ -669,7 +645,7 @@ export function CreateBetWizard({
                         onChange={(e) => setConfidence(Number(e.target.value))}
                         style={{ ["--pct" as string]: `${((Math.max(minConf, confidence) - minConf) / Math.max(1, 99 - minConf)) * 100}%` }}
                       />
-                      <p className="hint">Your confidence feeds your forecasting score. Calibration beats bravado.</p>
+                      <p className="hint">Feeds your forecasting score. Calibration beats bravado.</p>
                     </div>
                     <div>
                       <label className="label" htmlFor="mynote">
@@ -679,27 +655,184 @@ export function CreateBetWizard({
                     </div>
                   </>
                 )}
-                <Summary
-                  items={[
-                    ["Group", group.name],
-                    [kind === "challenge" ? "Challenge" : "Bet", title],
-                    ...(kind === "challenge"
-                      ? ([
-                          [
-                            "Against",
-                            opponentId
-                              ? `${firstName(others.find((o) => o.id === opponentId)?.name ?? "—")}${opponentTask.trim() ? ` (${opponentTask.trim()})` : ""}`
-                              : "Anyone who accepts",
-                          ],
-                        ] as [string, string][])
-                      : []),
-                    ["Stakes", stakeMode === "money" ? (kind === "challenge" ? `Whoever fails pays ${money(stakeCents)}` : customStakes ? `Pick your own (suggested ${money(stakeCents)})` : `${money(stakeCents)} each`) : "Bragging rights"],
-                    [kind === "challenge" ? "Accept by" : "Betting closes", fmt(closesAt)],
-                    [kind === "challenge" ? "Deadline" : "Result by", fmt(resolvesAt)],
-                    ["Judge", judgeMode === "creator" ? "You" : judgeMode === "claude" ? "Claude" : firstName(others.find((o) => o.id === judgeId)?.name ?? "—")],
-                    ...(effectivePublic && claudeOn ? ([["Claude", "Plays with a sealed pick"]] as [string, string][]) : []),
-                  ]}
-                />
+
+                <div className="slip text-sm">
+                  <span aria-hidden className="absolute inset-x-0 top-0 h-1.5 bg-iris" />
+                  <p className="display px-4 pb-0.5 pt-5 text-[1.35rem]">The terms</p>
+                  <p className="px-4 pb-2 text-xs text-muted">Tap any line to change it.</p>
+                  <div className="divide-y divide-dashed divide-edge/15">
+                    <TermRow label="Stakes" value={stakesValue} k="stakes" open={open} onToggle={toggle} error={termProblem?.key === "stakes" ? termProblem.msg : null}>
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-2 gap-3">
+                          <Choice on={stakeMode === "money"} onClick={() => setStakeMode("money")} icon={<Wallet className="size-5" />} title="Real money" sub="Tracked as IOUs. Settle up later." />
+                          <Choice on={stakeMode === "bragging"} onClick={() => setStakeMode("bragging")} icon={<Trophy className="size-5" />} title="Bragging rights" sub="Still counts on the leaderboard." />
+                        </div>
+                        {stakeMode === "money" && (
+                          <>
+                            {kind !== "challenge" && (
+                              <div className="grid grid-cols-2 gap-3">
+                                <Choice on={customStakes} onClick={() => setCustomStakes(true)} title="Bet what you like" sub="Nobody wins more than they risked." />
+                                <Choice on={!customStakes} onClick={() => setCustomStakes(false)} title="Same for everyone" sub="Everyone puts in the same amount." />
+                              </div>
+                            )}
+                            <div>
+                              <label className="label" htmlFor="stake">
+                                {kind === "challenge" ? "Whoever fails pays" : customStakes ? "Suggested stake" : "Everyone puts in"}
+                              </label>
+                              <div className="relative">
+                                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg text-muted">$</span>
+                                <input id="stake" inputMode="decimal" className="input num pl-8 !text-xl" value={stakeText} onChange={(e) => setStake(e.target.value)} />
+                              </div>
+                              <div className="mt-2 flex gap-1.5">
+                                {[5, 10, 20, 50, 100].map((v) => (
+                                  <button
+                                    key={v}
+                                    type="button"
+                                    className={`btn btn-sm num flex-1 px-0 ${Number(stakeText) === v ? "btn-light" : "btn-ghost"}`}
+                                    aria-pressed={Number(stakeText) === v}
+                                    onClick={() => setStake(String(v))}
+                                  >
+                                    ${v}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                            <p className="hint flex gap-2">
+                              <CircleHelp className="mt-0.5 size-4 shrink-0" />
+                              Called It never touches money. It tracks who owes whom and works out the fewest payments to settle up.
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    </TermRow>
+
+                    <TermRow
+                      label={kind === "challenge" ? "Accept by" : "Betting closes"}
+                      value={fmt(closesAt)}
+                      note={unrated ? "Under an hour: won't count toward scores" : null}
+                      k="closes"
+                      open={open}
+                      onToggle={toggle}
+                      error={termProblem?.key === "closes" ? termProblem.msg : null}
+                    >
+                      <TimeField
+                        label={kind === "challenge" ? "Last chance to accept" : "When does betting close?"}
+                        hint={kind === "challenge" ? "After this nobody new can join, and everyone's task is locked in." : "Close it before anyone could know the answer. Positions lock at this time."}
+                        value={closesAt}
+                        presets={[...presetsClose(now).filter((p) => p.at <= resolvesAt), { label: "When result is due", at: resolvesAt }]}
+                        onChange={setClosesAt}
+                      />
+                      {unrated && (
+                        <p className="mt-3 rounded-xl border border-gold/40 bg-gold/[0.07] px-3 py-2 text-xs text-gold">
+                          Betting closes in under an hour, so this one will be unrated: fine for fun, but it won&apos;t count toward anyone&apos;s forecasting score.
+                        </p>
+                      )}
+                    </TermRow>
+
+                    <TermRow
+                      label={kind === "challenge" ? "Deadline" : "Result by"}
+                      value={fmt(resolvesAt)}
+                      k="resolves"
+                      open={open}
+                      onToggle={toggle}
+                      error={termProblem?.key === "resolves" ? termProblem.msg : null}
+                    >
+                      <TimeField
+                        label={kind === "challenge" ? "When's the deadline to do it?" : "When will we know the answer?"}
+                        value={resolvesAt}
+                        presets={presetsResolve(now)}
+                        onChange={(v) => {
+                          setResolvesAt(v);
+                          if (closesAt > v) setClosesAt(v);
+                        }}
+                      />
+                    </TermRow>
+
+                    <TermRow label="Judge" value={judgeValue} k="judge" open={open} onToggle={toggle} error={termProblem?.key === "judge" ? termProblem.msg : null}>
+                      <div className="grid gap-2">
+                        <JudgeOption
+                          on={effJudge === "creator"}
+                          disabled={subjectIsMe}
+                          onClick={() => setJudgeMode("creator")}
+                          icon={<Avatar user={me} size="sm" />}
+                          title="Me"
+                          sub={subjectIsMe ? "Not allowed: the bet is about you." : "You call it; everyone gets 24h to dispute."}
+                        />
+                        {effJudge === "creator" && kind !== "challenge" && joinNow && !subjectIsMe && (
+                          <p className="rounded-xl border border-gold/40 bg-gold/[0.07] p-3 text-[0.84rem] leading-snug text-gold">
+                            Judging a bet you&apos;re also in? Fine, but your own pick only counts for scores once someone on the other side agrees with your call.
+                          </p>
+                        )}
+                        <JudgeOption on={effJudge === "person"} onClick={() => setJudgeMode("person")} icon={<Gavel className="size-5 text-gold" />} title="A neutral friend" sub="They can't bet on it. Best for anything subjective." />
+                        {effJudge === "person" && (
+                          <div className="py-1">
+                            <PeoplePicker people={others.filter((m) => m.id !== subjectId && m.id !== opponentId)} value={judgeId} onChange={setJudgeId} />
+                          </div>
+                        )}
+                        {kind !== "challenge" && (
+                          <JudgeOption
+                            on={effJudge === "claude"}
+                            disabled={!claudeJudgeAllowed}
+                            onClick={() => setJudgeMode("claude")}
+                            icon={<span className="inline-block size-7 shrink-0"><ClaudeGlyph /></span>}
+                            title="Claude, the oracle"
+                            sub={claudeJudgeAllowed ? "Looks up the result with sources when it's due. Disputes still go to a vote." : claudeOn ? "Only for public events: turn that on below." : "Claude isn't connected on this server."}
+                          />
+                        )}
+                      </div>
+                    </TermRow>
+
+                    {kind !== "challenge" && (
+                      <TermRow
+                        label="Public event"
+                        value={effPublic ? (claudeOn ? "Yes · Claude plays too" : "Yes") : "No, just us"}
+                        k="public"
+                        open={open}
+                        onToggle={toggle}
+                      >
+                        <Toggle
+                          on={effPublic}
+                          onChange={(v) => {
+                            setPublicTouched(true);
+                            setIsPublic(v);
+                          }}
+                          icon={<Globe className="size-5" />}
+                          title="About a public event"
+                          sub={
+                            claudeOn
+                              ? "Markets, sports, politics, weather… Claude researches the web, locks in a sealed pick, and can act as the judge."
+                              : "Markets, sports, politics, weather… (Claude would play here, but it isn't connected on this server.)"
+                          }
+                        />
+                      </TermRow>
+                    )}
+
+                    <TermRow label="Category" value={cat.label} note={!catTouched && guessed ? "guessed" : null} k="category" open={open} onToggle={toggle}>
+                      <div className="flex flex-wrap gap-2">
+                        {CATEGORIES.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            aria-pressed={effCategory === c.id}
+                            onClick={() => {
+                              setCatTouched(true);
+                              setCategory(c.id);
+                            }}
+                            className={`chip h-9 px-3 text-[0.82rem] transition-colors ${effCategory === c.id ? "text-fg" : "hover:text-fg"}`}
+                            style={effCategory === c.id ? { background: `oklch(0.78 0.13 ${c.hue} / .16)`, borderColor: `oklch(0.78 0.13 ${c.hue} / .5)` } : undefined}
+                          >
+                            <CategoryIcon id={c.id} className="size-3.5" /> {c.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="hint mt-2">For stats and filters.</p>
+                    </TermRow>
+
+                    <TermRow label="Details" value={description.trim() ? description.trim() : "None"} k="details" open={open} onToggle={toggle}>
+                      <textarea rows={3} maxLength={1000} className="input" aria-label="Details" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Context, backstory, smack talk…" />
+                    </TermRow>
+                  </div>
+                </div>
               </div>
             </Step>
           )}
@@ -708,16 +841,58 @@ export function CreateBetWizard({
 
       <div className="sticky bottom-[calc(76px+var(--safe-bottom))] z-30 mt-8 lg:bottom-6">
         <div className="-mx-2 rounded-[18px] bg-ink-950/85 p-2 backdrop-blur-xl">
-          <button
-            className="btn btn-primary btn-lg w-full"
-            disabled={!canNext || pending}
-            onClick={() => (last ? submit() : go(step + 1))}
-          >
-            {pending ? "Posting…" : problems[step] ? problems[step]!.replace(/\.$/, "") : last ? (kind === "challenge" ? "Send challenge" : "Post bet") : "Continue"}{" "}
-            {!pending && !last && !problems[step] && <ArrowRight className="size-4" />}
+          <button className="btn btn-primary btn-lg w-full" disabled={Boolean(problem) || pending} onClick={() => (last ? submit() : go(step + 1))}>
+            {pending ? "Posting…" : problem ? problem.replace(/\.$/, "") : last ? (kind === "challenge" ? "Send challenge" : "Post bet") : "Next"}{" "}
+            {!pending && !last && !problem && <ArrowRight className="size-4" />}
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** One line of the terms: what it's set to, and tap to change it right there. */
+function TermRow({
+  k,
+  label,
+  value,
+  note,
+  error,
+  open,
+  onToggle,
+  children,
+}: {
+  k: TermKey;
+  label: string;
+  value: string;
+  note?: string | null;
+  error?: string | null;
+  open: TermKey | null;
+  onToggle: (k: TermKey) => void;
+  children: React.ReactNode;
+}) {
+  const isOpen = open === k;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={`term-${k}`}
+        onClick={() => onToggle(k)}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-edge/[0.04]"
+      >
+        <span className="shrink-0 text-muted">{label}</span>
+        <span className="min-w-0 flex-1 text-right">
+          <span className={`block truncate font-semibold ${error ? "text-no" : ""}`}>{value}</span>
+          {(error || note) && <span className={`block truncate text-xs ${error ? "text-no" : "text-faint"}`}>{error ?? note}</span>}
+        </span>
+        <ChevronDown className={`size-4 shrink-0 text-muted transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {isOpen && (
+        <div id={`term-${k}`} className="px-4 pb-4 pt-1">
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -731,26 +906,6 @@ function Step({ title, sub, children }: { title: string; sub?: string; children:
       {sub && <p className="mt-2 text-muted">{sub}</p>}
       <div className="mt-7">{children}</div>
     </section>
-  );
-}
-
-function KindCard({ on, onClick, icon, hue, title, example }: { on: boolean; onClick: () => void; icon: React.ReactNode; hue: number; title: string; example: string }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`surface surface-hover flex items-center gap-4 p-5 text-left ${on ? "!border-iris ring-1 ring-iris" : ""}`}
-    >
-      <span className="grid size-12 shrink-0 place-items-center rounded-2xl" style={{ background: `oklch(0.7 0.13 ${hue} / .14)`, color: `oklch(var(--hue-text) ${hue})` }}>
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="display block text-[1.55rem]">{title}</span>
-        <span className="block text-sm text-muted">{example}</span>
-      </span>
-      <span className={`grid size-6 shrink-0 place-items-center rounded-full border ${on ? "border-iris bg-iris text-on-accent" : "border-edge/20"}`}>
-        {on && <Check className="size-3.5" strokeWidth={3.5} />}
-      </span>
-    </button>
   );
 }
 
@@ -930,24 +1085,6 @@ function TimeField({ label, hint, value, presets, onChange }: { label: string; h
         }}
       />
       {hint && <p className="hint mt-1.5">{hint}</p>}
-    </div>
-  );
-}
-
-function Summary({ items }: { items: [string, string][] }) {
-  return (
-    // The slip you're about to post, written out.
-    <div className="slip text-sm">
-      <span aria-hidden className="absolute inset-x-0 top-0 h-1.5 bg-iris" />
-      <p className="display px-4 pb-1 pt-5 text-[1.35rem]">Your slip</p>
-      <dl className="divide-y divide-dashed divide-edge/15">
-        {items.map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-4 px-4 py-2.5">
-            <dt className="shrink-0 text-muted">{k}</dt>
-            <dd className="truncate text-right font-semibold">{v}</dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 }
