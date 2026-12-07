@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { Crown } from "lucide-react";
 import { groupMemberList, requireMember } from "@/lib/data/common";
 import { viewerTimeZone } from "@/lib/tz";
@@ -16,7 +17,7 @@ export const metadata = { title: "Members" };
 export default async function MembersPage({ params }: { params: Promise<{ groupId: string }> }) {
   const { groupId } = await params;
   const { user, group, role } = await requireMember(groupId);
-  const [members, tz] = await Promise.all([groupMemberList(groupId), viewerTimeZone()]);
+  const [members, tz, host] = await Promise.all([groupMemberList(groupId), viewerTimeZone(), headers().then((h) => h.get("host") ?? "")]);
   const owner = role === "owner";
   const now = requestNow();
 
@@ -63,8 +64,8 @@ export default async function MembersPage({ params }: { params: Promise<{ groupI
         <section className="surface p-5">
           <h2 className="eyebrow mb-3">Invite friends</h2>
           <p className="mb-4 text-sm text-muted">Anyone with the link can join after signing in. Reset it if it leaks.</p>
-          <div className="mb-3 rounded-xl border border-edge/[0.08] bg-edge/[0.03] px-3 py-2.5 font-mono text-sm tracking-wider text-soft">
-            /join/{group.inviteCode}
+          <div className="mb-3 break-all rounded-xl border border-edge/[0.08] bg-edge/[0.03] px-3 py-2.5 font-mono text-sm text-soft">
+            {host}/join/{group.inviteCode}
           </div>
           <div className="flex gap-2">
             <CopyInvite code={group.inviteCode} />

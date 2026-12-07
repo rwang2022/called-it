@@ -17,7 +17,7 @@ import { requestNow } from "@/lib/now";
 export const metadata = { title: "Leaderboard" };
 
 const METRICS = [
-  { id: "skill", label: "Forecasting", blurb: "Edge: how much better your forecasts were than everyone else's on the same bets (Brier score, confidence included). Calling sure things earns nothing; knowing something the room didn't does. Only rated bets count." },
+  { id: "skill", label: "Forecasting", blurb: "Edge: how much better your calls were than everyone else's on the same bets, counting how sure you were. Calling a sure thing earns nothing; knowing something the room didn't does." },
   { id: "profit", label: "Profit", blurb: "Net winnings across money bets. Claude plays for free, so it isn't ranked here." },
   { id: "winrate", label: "Win rate", blurb: "Share of rated calls that came true, ignoring confidence and stakes." },
   { id: "judges", label: "Judges", blurb: "Who makes clean, timely calls. Overturned = a dispute vote voided their call." },

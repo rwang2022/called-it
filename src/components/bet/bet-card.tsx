@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Lock, Swords } from "lucide-react";
+import { Check, Lock, Swords } from "lucide-react";
 import type { BetVM } from "@/lib/data/bets";
 import { firstName, signedMoney } from "@/lib/format";
 import { Avatar, AvatarStack, ClaudeGlyph } from "../ui/avatar";
@@ -18,7 +18,7 @@ function MyPick({ bet }: { bet: BetVM }) {
     return (
       <span className={`mr-1 text-[0.95rem] ${color}`}>
         <Stamp tilt={-4}>
-          {bet.myResult === "win" ? "Won" : bet.myResult === "loss" ? "Lost" : "Push"}
+          {bet.myResult === "win" ? "Won" : bet.myResult === "loss" ? "Lost" : "Even"}
           {bet.stakeMode === "money" && net !== 0 && <span className="num">{signedMoney(net)}</span>}
         </Stamp>
       </span>
@@ -99,6 +99,9 @@ export function BetCard({ bet, now, showGroup = false, index = 0 }: { bet: BetVM
       >
         <span aria-hidden className="notch -left-2 -top-[9px] size-4" />
         <span aria-hidden className="notch -right-2 -top-[9px] size-4" />
+        {bet.status === "settled" && bet.kind !== "challenge" && bet.outcome ? (
+          <Outcome bet={bet} />
+        ) : (
         <StatusPill
           bare
           short
@@ -109,6 +112,7 @@ export function BetCard({ bet, now, showGroup = false, index = 0 }: { bet: BetVM
           voteDeadline={bet.voteDeadline}
           now={now}
         />
+        )}
         <span className="ml-auto flex items-center gap-2.5">
           {people.length > 0 ? <AvatarStack users={people} max={3} size="xs" /> : <span className="text-xs text-faint">No takers yet</span>}
           <span className="text-sm">
@@ -145,5 +149,21 @@ function ChallengeLine({ bet }: { bet: BetVM }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** "Yes won" on a settled slip, or "Voided" when the group threw it out. */
+function Outcome({ bet }: { bet: BetVM }) {
+  const o = bet.outcome;
+  if (o?.type === "void") return <span className="text-[0.8rem] font-semibold text-muted">Voided · stakes back</span>;
+  if (o?.type !== "option") return null;
+  const i = bet.options.findIndex((x) => x.id === o.optionId);
+  const label = bet.options[i]?.label ?? "Settled";
+  const tone = bet.kind === "binary" ? (i === 0 ? "text-yes" : "text-no") : "text-fg";
+  return (
+    <span className={`flex min-w-0 items-center gap-1.5 text-[0.8rem] font-semibold ${tone}`}>
+      <Check className="size-3.5 shrink-0" />
+      <span className="truncate">{label} won</span>
+    </span>
   );
 }

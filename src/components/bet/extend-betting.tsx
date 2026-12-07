@@ -13,29 +13,34 @@ const CHOICES = [
 
 /**
  * Shown to the creator while nobody has anyone to beat: push betting's close
- * later so people have time to get in. Never past the result date.
+ * later so people have time to get in. Never past the result date. Lives in the
+ * narrow side column, so it always stacks.
  */
 export function ExtendBetting({ betId, closesAt, resolvesAt, takers }: { betId: string; closesAt: number; resolvesAt: number; takers: number }) {
   const [pending, exec] = useAction();
   const fits = CHOICES.filter((c) => closesAt + c.ms <= resolvesAt);
   if (fits.length === 0) return null;
   return (
-    <section className="surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-      <p className="flex items-start gap-2.5 text-sm text-soft">
-        <CalendarPlus className="mt-0.5 size-4 shrink-0 text-gold" />
-        <span>
-          {takers === 0 ? "Nobody's in yet." : "Nobody's taken you on yet."} If it closes like this, it&apos;s called off. Give people more
-          time?
+    <section className="surface p-4" aria-labelledby="extend-title">
+      <div className="flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gold/12 text-gold">
+          <CalendarPlus className="size-4.5" />
         </span>
-      </p>
-      <div className="flex shrink-0 gap-2">
+        <div className="min-w-0">
+          <h3 id="extend-title" className="text-sm font-semibold">
+            {takers === 0 ? "Nobody's in yet" : "Nobody's taken you on yet"}
+          </h3>
+          <p className="mt-0.5 text-sm leading-snug text-muted">If betting closes like this, the bet is called off. Give people more time?</p>
+        </div>
+      </div>
+      <div className="mt-3.5 grid gap-2" style={{ gridTemplateColumns: `repeat(${fits.length}, minmax(0, 1fr))` }}>
         {fits.map((c) => (
           <button
             key={c.label}
             type="button"
             disabled={pending}
-            className="btn btn-ghost btn-sm"
-            onClick={() => exec(() => extendBetting(betId, closesAt + c.ms), { success: "Betting extended." })}
+            className="btn btn-ghost btn-sm w-full px-2"
+            onClick={() => exec(() => extendBetting(betId, closesAt + c.ms), { success: `Betting extended ${c.label.slice(1)}.` })}
           >
             {c.label}
           </button>

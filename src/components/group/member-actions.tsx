@@ -39,7 +39,11 @@ export function ResetInviteButton({ groupId }: { groupId: string }) {
 export function RemoveMemberButton({ groupId, userId }: { groupId: string; userId: string }) {
   const [pending, exec] = useAction();
   return (
-    <ConfirmButton className="btn btn-danger btn-sm" disabled={pending} confirmLabel="Remove?" onConfirm={() => exec(() => removeMember(groupId, userId), { success: "Removed." })}>
+    <ConfirmButton
+      className="btn btn-ghost btn-sm text-muted hover:text-no"
+      armedClassName="btn btn-danger btn-sm"
+      disabled={pending}
+      confirmLabel="Tap to remove" onConfirm={() => exec(() => removeMember(groupId, userId), { success: "Removed." })}>
       Remove
     </ConfirmButton>
   );

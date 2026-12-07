@@ -23,7 +23,7 @@ export function GroupTabs({ groupId, hue }: { groupId: string; hue?: number }) {
           <Link
             key={t.href}
             href={t.href}
-            className={`relative shrink-0 px-3.5 pb-3 pt-1 text-[0.95rem] transition-colors ${on ? "font-semibold text-fg" : "font-medium text-muted hover:text-fg"}`}
+            className={`relative shrink-0 px-2.5 pb-3 pt-1 text-[0.9rem] sm:px-3.5 sm:text-[0.95rem] transition-colors ${on ? "font-semibold text-fg" : "font-medium text-muted hover:text-fg"}`}
           >
             {t.label}
             {on && (

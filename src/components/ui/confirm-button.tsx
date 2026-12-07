@@ -8,12 +8,15 @@ export function ConfirmButton({
   children,
   confirmLabel = "Tap again to confirm",
   className = "btn btn-danger",
+  armedClassName,
   disabled,
 }: {
   onConfirm: () => void;
   children: React.ReactNode;
   confirmLabel?: string;
   className?: string;
+  /** Styling once armed (e.g. a quiet button that turns red to confirm). */
+  armedClassName?: string;
   disabled?: boolean;
 }) {
   const [armed, setArmed] = useState(false);
@@ -26,7 +29,7 @@ export function ConfirmButton({
     <button
       type="button"
       disabled={disabled}
-      className={className}
+      className={armed && armedClassName ? armedClassName : className}
       onClick={() => {
         if (armed) {
           setArmed(false);

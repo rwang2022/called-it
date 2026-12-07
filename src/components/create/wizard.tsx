@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, CircleHelp, Gavel, Globe, ListChecks, Plus, Swords, ToggleLeft, Trophy, Wallet, X } from "lucide-react";
 import { createBet, type CreateBetInput } from "@/lib/actions/bets";
@@ -188,8 +188,16 @@ export function CreateBetWizard({
   const go = (to: number) => {
     setDir(to > step ? 1 : -1);
     setStep(to);
-    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  // Each step starts at its top (back button and progress in view), not wherever the last one was scrolled.
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    window.scrollTo({ top: 0 });
+  }, [step]);
 
   const submit = () => {
     const payload: CreateBetInput = {
@@ -266,7 +274,7 @@ export function CreateBetWizard({
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
           {step === 0 && (
-            <Step title="What kind of bet?" sub="You can have as many people on each side as you like.">
+            <Step title="What kind of bet?" sub="Pick the shape. Any number of friends can join either side.">
               {groups.length > 1 && (
                 <div className="mb-6">
                   <p className="label">Group</p>
@@ -310,21 +318,6 @@ export function CreateBetWizard({
             <Step title={kind === "challenge" ? "Set the challenge" : "What's the question?"} sub={kind === "binary" ? "Phrase it so YES means it happens." : undefined}>
               <div className="space-y-6">
                 <div>
-                  <p className="label">Category</p>
-                  <div className="flex flex-wrap gap-2">
-                    {CATEGORIES.map((c) => (
-                      <button
-                        key={c.id}
-                        onClick={() => setCat(c.id)}
-                        className={`chip h-9 px-3 text-[0.82rem] transition-colors ${category === c.id ? "text-fg" : "hover:text-fg"}`}
-                        style={category === c.id ? { background: `oklch(0.78 0.13 ${c.hue} / .16)`, borderColor: `oklch(0.78 0.13 ${c.hue} / .5)` } : undefined}
-                      >
-                        <CategoryIcon id={c.id} className="size-3.5" /> {c.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
                   <FieldLabel htmlFor="title" done={title.trim().length >= 5} required>
                     {kind === "challenge" ? "Name it" : "Question"}
                   </FieldLabel>
@@ -338,6 +331,23 @@ export function CreateBetWizard({
                     onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
                   />
                   <p className="num mt-1 text-right text-xs text-faint">{title.length}/140</p>
+                </div>
+                <div>
+                  <p className="label">
+                    Category <span className="font-normal text-faint">(for stats and filters)</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {CATEGORIES.map((c) => (
+                      <button
+                        key={c.id}
+                        onClick={() => setCat(c.id)}
+                        className={`chip h-9 px-3 text-[0.82rem] transition-colors ${category === c.id ? "text-fg" : "hover:text-fg"}`}
+                        style={category === c.id ? { background: `oklch(0.78 0.13 ${c.hue} / .16)`, borderColor: `oklch(0.78 0.13 ${c.hue} / .5)` } : undefined}
+                      >
+                        <CategoryIcon id={c.id} className="size-3.5" /> {c.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {kind === "multi" && (
@@ -480,9 +490,12 @@ export function CreateBetWizard({
                 {stakeMode === "money" && (
                   <>
                     {kind !== "challenge" && (
+                      <div>
+                      <p className="label">How much does each person put in?</p>
                       <div className="grid grid-cols-2 gap-3">
                         <Choice on={customStakes} onClick={() => setCustomStakes(true)} title="Pick your own" sub="Bet what you like. Nobody pays you more than you risked." />
                         <Choice on={!customStakes} onClick={() => setCustomStakes(false)} title="Same for everyone" sub="Everyone puts in the same amount." />
+                      </div>
                       </div>
                     )}
                     <div>
@@ -506,7 +519,8 @@ export function CreateBetWizard({
                         {[5, 10, 20, 50, 100].map((v) => (
                           <button
                             key={v}
-                            className="btn btn-ghost btn-sm num flex-1 px-0"
+                            className={`btn btn-sm num flex-1 px-0 ${Number(stakeText) === v ? "btn-light" : "btn-ghost"}`}
+                            aria-pressed={Number(stakeText) === v}
                             onClick={() => {
                               setStakeText(String(v));
                               setMyAmountText(String(v));
@@ -558,8 +572,8 @@ export function CreateBetWizard({
                     {judgeMode === "creator" && kind !== "challenge" && (
                       <div className="rounded-xl border border-gold/40 bg-gold/[0.07] p-3.5">
                         <p className="text-[0.84rem] leading-snug text-gold">
-                          If you also bet, your side only counts toward scores when someone on the other side confirms your call (or it
-                          survives a dispute vote). A judge with no stake always counts.
+                          Judging a bet you&apos;re also in? Fine, but your own pick only counts for scores once someone on the other side
+                          agrees with your call.
                         </p>
                         <div className="mt-2.5 flex flex-wrap gap-2">
                           {claudeJudgeAllowed && (

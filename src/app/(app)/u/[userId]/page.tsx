@@ -106,7 +106,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           {
             label: "Edge",
             value: edgePoints(s.edge),
-            sub: s.edge === null ? "no rated calls yet" : `pts vs the room · Brier ${s.brier!.toFixed(3)}`,
+            sub: s.edge === null ? "no rated calls yet" : "points better than the room",
             icon: <Target className="size-3.5" />,
           },
           { label: "Record", value: s.n ? `${s.wins}–${s.losses}` : "—", sub: s.n ? `${pct(s.winRate)} hit rate` : "no calls yet", icon: <Zap className="size-3.5" /> },

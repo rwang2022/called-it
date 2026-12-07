@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { plural } from "@/lib/format";
 import { and, count, eq, inArray, notInArray } from "drizzle-orm";
 import { ChevronRight, Plus } from "lucide-react";
 import { db } from "@/lib/db";
@@ -46,7 +47,7 @@ export default async function GroupsPage() {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-lg font-semibold">{g.name}</span>
               <span className="text-sm text-muted">
-                {mc.get(g.id) ?? 1} members · {lc.get(g.id) ?? 0} live bets
+                {plural(mc.get(g.id) ?? 1, "member")} · {plural(lc.get(g.id) ?? 0, "live bet")}
               </span>
             </span>
             <ChevronRight className="size-5 text-faint" />

@@ -55,6 +55,9 @@ export async function generateMetadata({ params }: Props) {
   return { title: d?.bet.title ?? "Bet" };
 }
 
+/** Offer "give people more time" once a bet with nobody to beat is within a day of closing. */
+const EXTEND_NUDGE_MS = 24 * 60 * 60 * 1000;
+
 export default async function BetPage({ params, searchParams }: Props) {
   const { betId } = await params;
   const sp = await searchParams;
@@ -236,6 +239,16 @@ export default async function BetPage({ params, searchParams }: Props) {
         </div>
 
         <aside className="contents lg:block lg:space-y-6">
+          {/* Nobody to beat yet (Claude counts): the creator can give people more time. */}
+          {bet.creator.id === user.id &&
+            bet.status === "open" &&
+            now < bet.closesAt &&
+            bet.closesAt - now < EXTEND_NUDGE_MS &&
+            new Set(humanPositions.map((p) => p.user.id)).size + (bet.claude.state === "sealed" || bet.claude.state === "revealed" ? 1 : 0) < 2 && (
+              <div className="order-1 lg:order-none">
+                <ExtendBetting betId={bet.id} closesAt={bet.closesAt} resolvesAt={bet.resolvesAt} takers={humanPositions.length} />
+              </div>
+            )}
           <div className="order-3 empty:hidden lg:order-none">{actionPanel}</div>
           {outlook && (
             <div className="order-3 lg:order-none">
@@ -251,15 +264,6 @@ export default async function BetPage({ params, searchParams }: Props) {
           <div className="order-8 lg:order-none">
             <Timeline bet={bet} tz={tz} now={now} />
           </div>
-          {/* Nobody to beat yet (Claude counts): the creator can give people more time. */}
-          {bet.creator.id === user.id &&
-            bet.status === "open" &&
-            now < bet.closesAt &&
-            new Set(humanPositions.map((p) => p.user.id)).size + (bet.claude.state === "sealed" || bet.claude.state === "revealed" ? 1 : 0) < 2 && (
-              <div className="order-3 lg:order-none">
-                <ExtendBetting betId={bet.id} closesAt={bet.closesAt} resolvesAt={bet.resolvesAt} takers={humanPositions.length} />
-              </div>
-            )}
           {bet.creator.id === user.id && bet.status === "open" && humanPositions.every((p) => p.user.id === user.id) && (
             <div className="order-9 flex justify-end lg:order-none">
               <CancelBetButton betId={bet.id} />
@@ -323,7 +327,7 @@ function BetStub({ bet, now, mine }: { bet: BetVM; now: number; mine?: MySettlem
     const won = mine.result === "win";
     const lost = mine.result === "loss";
     s.kicker = "Your result";
-    s.word = won ? "Won" : lost ? "Lost" : "Push";
+    s.word = won ? "Won" : lost ? "Lost" : "Even";
     s.color = won ? "var(--color-yes)" : lost ? "var(--color-no)" : "var(--color-soft)";
     if (bet.stakeMode === "money" && mine.netCents !== 0) {
       const what = s.detail;
@@ -501,8 +505,8 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
       </div>
       {money_ && (
         <p className="hint mt-4">
-          Each person on the losing side pays the winners at most what the winners risked (on multiple choice, up to options − 1× that),
-          and winners split it by stake. The × shows what $1 on that side returns if it wins, at current stakes.{" "}
+          Losers pay winners, but never more than the winners risked{bet.kind === "multi" ? ` (× ${bet.options.length - 1} with ${bet.options.length} options)` : ""}. The × is what
+          $1 on that side would pay back right now.{" "}
           <a href="/how-it-works#payouts" className="underline underline-offset-2 hover:text-fg">
             See examples
           </a>
@@ -760,7 +764,7 @@ function Outcome({
                   <span className="flex-1 truncate text-sm font-medium">{firstName(p.user.name)}</span>
                   <span className="text-right">
                     <span className={`num block text-sm font-semibold ${tone}`}>
-                      {bet.stakeMode === "money" && moneyMoved ? signedMoney(s?.netCents ?? 0) : s?.result === "win" ? "Won" : s?.result === "loss" ? "Lost" : "Push"}
+                      {bet.stakeMode === "money" && moneyMoved ? signedMoney(s?.netCents ?? 0) : s?.result === "win" ? "Won" : s?.result === "loss" ? "Lost" : "Even"}
                     </span>
                     {/* Fair-odds cap: the part of a losing stake nobody matched came back. */}
                     {bet.stakeMode === "money" && moneyMoved && s?.result === "loss" && s.stakedCents + s.netCents > 0 && (
