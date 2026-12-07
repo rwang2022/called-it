@@ -6,6 +6,7 @@ import { betOptions, bets, groupMembers, groups, users } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth/current";
 import { claudeEnabled } from "@/lib/claude/agent";
 import { EmptyState } from "@/components/ui/section";
+import { JoinByCode } from "@/components/join-by-code";
 import { CreateBetWizard, type BetDraft } from "@/components/create/wizard";
 
 export const metadata = { title: "New bet" };
@@ -36,6 +37,10 @@ export default async function NewBetPage({ searchParams }: { searchParams: Promi
         >
           Bets live inside groups of friends so only they can see them.
         </EmptyState>
+        <div className="surface mt-4 p-5">
+          <p className="label">Got an invite link or code?</p>
+          <JoinByCode />
+        </div>
       </div>
     );
   }

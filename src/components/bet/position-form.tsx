@@ -240,10 +240,10 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
         <input id="note" className="input" maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Say something you'll regret" />
       </div>
 
+      {/* Bragging-rights bets already say so in the Stake row above; nothing to sum up. */}
+      {money_ && (
       <div className="rounded-2xl border border-edge/[0.07] bg-edge/[0.02] p-3.5 text-sm">
-        {!money_ ? (
-          <p className="text-muted">Bragging rights only — no money changes hands.</p>
-        ) : bet.kind === "challenge" ? (
+        {bet.kind === "challenge" ? (
           <p className="text-muted">
             Stake <span className="num text-fg">{money(bet.stakeCents)}</span> · whoever fails pays whoever succeeds.
           </p>
@@ -279,6 +279,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
           </div>
         )}
       </div>
+      )}
 
       <div className="flex gap-2">
         <button type="button" onClick={submit} disabled={!valid || pending} className="btn btn-primary btn-lg flex-1">

@@ -73,14 +73,17 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const victim = p.headToHead.filter((h) => h.wins > h.losses).sort((a, b) => b.wins - b.losses - (a.wins - a.losses))[0];
   const calibrationRead =
     s.n < MIN_GRADED
-      ? "Make a few more calls to see your calibration."
+      ? isMe
+        ? "Make a few more calls to see your calibration."
+        : "Not enough calls yet to judge calibration."
       : (() => {
           const filled = s.calibration.filter((b) => b.n > 0);
           const over = filled.reduce((a, b) => a + (b.predicted - b.actual) * b.n, 0) / Math.max(1, s.n);
-          if (Math.abs(over) < 0.06) return "Well calibrated — when you say 70%, it happens about 70% of the time.";
+          const who = isMe ? "you" : isBot ? "Claude" : firstName(target.name);
+          if (Math.abs(over) < 0.06) return `Well calibrated: when ${who} ${isMe ? "say" : "says"} 70%, it happens about 70% of the time.`;
           return over > 0
-            ? `Overconfident by ~${Math.round(over * 100)} points. Your sure things aren't as sure as you think.`
-            : `Underconfident by ~${Math.round(-over * 100)} points. Trust your gut more.`;
+            ? `Overconfident by ~${Math.round(over * 100)} points. ${isMe ? "Your sure things aren't as sure as you think." : "Their sure things come true less often than they say."}`
+            : `Underconfident by ~${Math.round(-over * 100)} points. ${isMe ? "Trust your gut more." : "They're right more often than they claim."}`;
         })();
 
   return (
@@ -106,7 +109,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           {
             label: "Edge",
             value: edgePoints(s.edge),
-            sub: s.edge === null ? "no rated calls yet" : "points better than the room",
+            sub: s.edge === null ? "no rated calls yet" : "vs the room",
             icon: <Target className="size-3.5" />,
           },
           { label: "Record", value: s.n ? `${s.wins}–${s.losses}` : "—", sub: s.n ? `${pct(s.winRate)} hit rate` : "no calls yet", icon: <Zap className="size-3.5" /> },
@@ -202,7 +205,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
                   </li>
                 ))}
               </ul>
-              <p className="hint mt-3">Only counts bets where you were on opposite sides.</p>
+              <p className="hint mt-3">Only counts bets where they were on opposite sides.</p>
             </section>
           )}
           {!isBot && p.vsClaude && (
@@ -210,7 +213,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               <h2 className="mb-1 text-lg font-semibold">
                 <em>vs.</em> Claude
               </h2>
-              <p className="mb-4 text-sm text-muted">On public bets you both played.</p>
+              <p className="mb-4 text-sm text-muted">On public bets {isMe ? "you both" : "they both"} played.</p>
               <div className="flex items-center gap-5">
                 <Avatar user={target} size="lg" />
                 <p className="display text-5xl leading-none">
@@ -222,7 +225,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               </div>
               <p className="mt-3 text-sm text-soft">
                 {p.vsClaude.wins > p.vsClaude.losses ? "Ahead of the machine. For now." : p.vsClaude.wins < p.vsClaude.losses ? "The bot is winning this one." : "Dead even."}
-                {p.vsClaude.ties > 0 && <span className="text-muted"> ({p.vsClaude.ties} where you agreed or both missed)</span>}
+                {p.vsClaude.ties > 0 && <span className="text-muted"> ({p.vsClaude.ties} where {isMe ? "you" : "they"} agreed or both missed)</span>}
               </p>
             </section>
           )}

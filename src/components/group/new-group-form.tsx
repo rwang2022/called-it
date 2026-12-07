@@ -36,7 +36,7 @@ export function NewGroupForm() {
         ))}
       </div>
       <div>
-        <p className="label">Colour</p>
+        <p className="label">Color</p>
         <HuePicker value={hue} onChange={setHue} />
       </div>
       <button className="btn btn-primary btn-lg w-full" disabled={pending || name.trim().length < 2}>

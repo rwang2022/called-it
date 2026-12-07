@@ -67,7 +67,11 @@ export function OnlineNow({ groupId, viewerId, members: initial, serverNow }: { 
   }, [groupId]);
 
   const here = members.filter((m) => m.id !== viewerId && !m.isBot && isOnline(m.lastSeenAt, now));
-  if (here.length === 0) return <span className="text-faint">· nobody else online</span>;
+  if (here.length === 0) {
+    // Alone in a brand-new group there's nobody who could be online.
+    const others = members.some((m) => m.id !== viewerId && !m.isBot);
+    return others ? <span className="text-faint">· nobody else online</span> : null;
+  }
   const names = here.map((m) => m.name.split(" ")[0]);
   const label =
     names.length === 1 ? `${names[0]} is online` : names.length === 2 ? `${names[0]} and ${names[1]} are online` : `${names[0]}, ${names[1]} and ${names.length - 2} more online`;
