@@ -113,8 +113,8 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             themselves, and terms lock once others join.
           </Feature>
           <Feature n={3} title="Scored like forecasters">
-            Every pick carries a confidence, graded with Brier scores and broken down by category. Luck
-            washes out; skill shows.
+            Every pick says how sure you are, and you&apos;re scored on how right that was, broken down by
+            category. Luck washes out; skill shows.
           </Feature>
           <Feature n={4} title="Claude plays too" claude>
             On public events Claude researches the web and locks in a sealed pick, revealed when betting

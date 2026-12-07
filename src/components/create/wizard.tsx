@@ -160,7 +160,7 @@ export function CreateBetWizard({
   const problems = useMemo(() => {
     const p: Record<number, string | null> = {};
     p[0] = kind ? null : "Pick a type of bet.";
-    if (title.trim().length < 5) p[1] = "Write the question (5+ characters).";
+    if (title.trim().length < 5) p[1] = kind === "challenge" ? "Name the challenge (5+ characters)." : "Write the question (5+ characters).";
     else if (kind === "multi" && optionLabels.filter(Boolean).length < 2) p[1] = "Add at least two options.";
     else if (kind === "multi" && new Set(optionLabels.map((o) => o.toLowerCase())).size !== optionLabels.length) p[1] = "Options must be different.";
     else if (kind === "multi" && optionLabels.some((o) => !o)) p[1] = "Fill in or remove empty options.";
@@ -545,7 +545,7 @@ export function CreateBetWizard({
             <Step title="Timing & judging">
               <div className="space-y-7">
                 <TimeField
-                  label="When will we know the answer?"
+                  label={kind === "challenge" ? "When's the deadline to do it?" : "When will we know the answer?"}
                   value={resolvesAt}
                   presets={presetsResolve(now)}
                   onChange={(v) => {
@@ -554,8 +554,12 @@ export function CreateBetWizard({
                   }}
                 />
                 <TimeField
-                  label="When does betting close?"
-                  hint="Close it before anyone could know the answer. Positions lock at this time."
+                  label={kind === "challenge" ? "Last chance to accept" : "When does betting close?"}
+                  hint={
+                    kind === "challenge"
+                      ? "After this nobody new can join, and everyone's task is locked in."
+                      : "Close it before anyone could know the answer. Positions lock at this time."
+                  }
                   value={closesAt}
                   presets={[...presetsClose(now).filter((p) => p.at <= resolvesAt), { label: "When result is due", at: resolvesAt }]}
                   onChange={setClosesAt}
@@ -678,10 +682,20 @@ export function CreateBetWizard({
                 <Summary
                   items={[
                     ["Group", group.name],
-                    ["Bet", title],
-                    ["Stakes", stakeMode === "money" ? (kind === "challenge" ? `${money(stakeCents)} to whoever succeeds` : customStakes ? `Pick your own (suggested ${money(stakeCents)})` : `${money(stakeCents)} each`) : "Bragging rights"],
-                    ["Betting closes", fmt(closesAt)],
-                    ["Result by", fmt(resolvesAt)],
+                    [kind === "challenge" ? "Challenge" : "Bet", title],
+                    ...(kind === "challenge"
+                      ? ([
+                          [
+                            "Against",
+                            opponentId
+                              ? `${firstName(others.find((o) => o.id === opponentId)?.name ?? "—")}${opponentTask.trim() ? ` (${opponentTask.trim()})` : ""}`
+                              : "Anyone who accepts",
+                          ],
+                        ] as [string, string][])
+                      : []),
+                    ["Stakes", stakeMode === "money" ? (kind === "challenge" ? `Whoever fails pays ${money(stakeCents)}` : customStakes ? `Pick your own (suggested ${money(stakeCents)})` : `${money(stakeCents)} each`) : "Bragging rights"],
+                    [kind === "challenge" ? "Accept by" : "Betting closes", fmt(closesAt)],
+                    [kind === "challenge" ? "Deadline" : "Result by", fmt(resolvesAt)],
                     ["Judge", judgeMode === "creator" ? "You" : judgeMode === "claude" ? "Claude" : firstName(others.find((o) => o.id === judgeId)?.name ?? "—")],
                     ...(effectivePublic && claudeOn ? ([["Claude", "Plays with a sealed pick"]] as [string, string][]) : []),
                   ]}
@@ -699,7 +713,7 @@ export function CreateBetWizard({
             disabled={!canNext || pending}
             onClick={() => (last ? submit() : go(step + 1))}
           >
-            {pending ? "Posting…" : problems[step] ? problems[step]!.replace(/\.$/, "") : last ? "Post bet" : "Continue"}{" "}
+            {pending ? "Posting…" : problems[step] ? problems[step]!.replace(/\.$/, "") : last ? (kind === "challenge" ? "Send challenge" : "Post bet") : "Continue"}{" "}
             {!pending && !last && !problems[step] && <ArrowRight className="size-4" />}
           </button>
         </div>
@@ -899,7 +913,8 @@ function TimeField({ label, hint, value, presets, onChange }: { label: string; h
     <div>
       <p className="label">{label}</p>
       <div className="mb-2 flex flex-wrap gap-1.5">
-        {presets.map((p) => (
+        {/* Two presets can land on the same moment (end of month = end of year in December): show it once. */}
+        {presets.filter((p, i, all) => all.findIndex((q) => Math.abs(q.at - p.at) < 60_000) === i).map((p) => (
           <button key={p.label} onClick={() => onChange(p.at)} className={`btn btn-sm ${Math.abs(p.at - value) < 60_000 ? "btn-light" : "btn-ghost"}`}>
             {p.label}
           </button>

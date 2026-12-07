@@ -70,7 +70,13 @@ export function OnlineNow({ groupId, viewerId, members: initial, serverNow }: { 
   if (here.length === 0) {
     // Alone in a brand-new group there's nobody who could be online.
     const others = members.some((m) => m.id !== viewerId && !m.isBot);
-    return others ? <span className="text-faint">· nobody else online</span> : null;
+    // A grey dot to match the green "online" one, so it reads right even when it wraps to its own line.
+    return others ? (
+      <span className="inline-flex items-center gap-2 text-faint">
+        <span aria-hidden className="size-2 shrink-0 rounded-full bg-edge/25" />
+        Nobody else online
+      </span>
+    ) : null;
   }
   const names = here.map((m) => m.name.split(" ")[0]);
   const label =

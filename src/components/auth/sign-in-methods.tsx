@@ -130,7 +130,7 @@ export function SignInMethods(props: Props) {
           </div>
         </form>
       )}
-      {!props.hasGoogle && hasPassword && (
+      {!props.hasGoogle && props.googleAvailable && hasPassword && (
         <p className="hint mt-4">Connect Google so you can get back in if you forget your password.</p>
       )}
     </section>

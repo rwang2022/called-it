@@ -24,7 +24,7 @@ export default async function GroupLayout({ children, params }: { children: Reac
             <p className="voice mb-1 text-[1.25rem]" style={{ color: `oklch(var(--hue-text) ${group.hue})` }}>
               Est. {est}
             </p>
-            <h1 className="display truncate text-[2.6rem] leading-[0.95] sm:text-[3.4rem]">{group.name}</h1>
+            <h1 className="display line-clamp-2 text-[2.6rem] leading-[0.95] sm:text-[3.4rem]" title={group.name}>{group.name}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
               <AvatarStack users={members} max={6} size="xs" />
               {members.length} {members.length === 1 ? "member" : "members"}

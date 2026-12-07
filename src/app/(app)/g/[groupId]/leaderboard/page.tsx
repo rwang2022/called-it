@@ -14,7 +14,11 @@ import { EmptyState } from "@/components/ui/section";
 import { Sparkline } from "@/components/charts";
 import { requestNow } from "@/lib/now";
 
-export const metadata = { title: "Leaderboard" };
+/** "Settle up · Gym Rats": which group's tab it is, in the browser tab and history. */
+export async function generateMetadata({ params }: { params: Promise<{ groupId: string }> }) {
+  const { group } = await requireMember((await params).groupId);
+  return { title: `Leaderboard · ${group.name}` };
+}
 
 const METRICS = [
   { id: "skill", label: "Forecasting", blurb: "Edge: how much better your calls were than everyone else's on the same bets, counting how sure you were. Calling a sure thing earns nothing; knowing something the room didn't does." },

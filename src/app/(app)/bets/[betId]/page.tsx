@@ -24,6 +24,7 @@ import { BetBar } from "@/components/bet/bet-bar";
 import { SubjectSide } from "@/components/bet/subject-side";
 import { ExtendBetting } from "@/components/bet/extend-betting";
 import { CallPanel } from "@/components/bet/call-panel";
+import { ScrollToHash } from "@/components/scroll-to-hash";
 import { ReviewPanel } from "@/components/bet/review-panel";
 import {
   AskClaudeButton,
@@ -127,6 +128,7 @@ export default async function BetPage({ params, searchParams }: Props) {
     <article className="mx-auto max-w-[1040px]">
       {won && <WinConfetti betId={bet.id} />}
       {claudeWorking && <AutoRefresh />}
+      <ScrollToHash />
 
       <div className="mb-6 flex items-center justify-between gap-3">
         <Link href={`/g/${bet.groupId}`} className="flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-fg">
@@ -1102,7 +1104,7 @@ function Comments({
                 <p className="text-xs text-muted">
                   <span className="font-semibold text-soft">{firstName(c.user.name)}</span> · {relativeTime(c.createdAt, now)}
                 </p>
-                <p className="mt-0.5 whitespace-pre-line break-words text-[0.95rem] leading-relaxed">{c.body}</p>
+                <p className="mt-0.5 whitespace-pre-line break-words text-[0.95rem] leading-relaxed">{linkify(c.body)}</p>
               </div>
               {c.user.id === viewerId && <DeleteCommentButton id={c.id} />}
             </li>

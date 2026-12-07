@@ -1,3 +1,4 @@
+import { firstName } from "@/lib/format";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Crown } from "lucide-react";
@@ -12,7 +13,11 @@ import { Avatar } from "@/components/ui/avatar";
 import { CopyInvite } from "@/components/group/group-chrome";
 import { LeaveGroupButton, NewBetPushToggle, RemoveMemberButton, RenameGroupForm, ResetInviteButton } from "@/components/group/member-actions";
 
-export const metadata = { title: "Members" };
+/** "Settle up · Gym Rats": which group's tab it is, in the browser tab and history. */
+export async function generateMetadata({ params }: { params: Promise<{ groupId: string }> }) {
+  const { group } = await requireMember((await params).groupId);
+  return { title: `Members · ${group.name}` };
+}
 
 export default async function MembersPage({ params }: { params: Promise<{ groupId: string }> }) {
   const { groupId } = await params;
@@ -20,6 +25,8 @@ export default async function MembersPage({ params }: { params: Promise<{ groupI
   const [members, tz, host] = await Promise.all([groupMemberList(groupId), viewerTimeZone(), headers().then((h) => h.get("host") ?? "")]);
   const owner = role === "owner";
   const now = requestNow();
+  // Ownership passes to whoever joined next (see leaveGroup).
+  const heir = owner ? members.find((m) => m.id !== user.id && !m.isBot) : undefined;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -84,7 +91,10 @@ export default async function MembersPage({ params }: { params: Promise<{ groupI
         </section>
         <section className="surface p-5">
           <h2 className="eyebrow mb-3">Leave</h2>
-          <p className="mb-4 text-sm text-muted">You can leave once you have no live bets and your balance is square.</p>
+          <p className="mb-4 text-sm text-muted">
+            You can leave once you have no live bets and your balance is square.
+            {owner && (heir ? ` ${firstName(heir.name)} becomes the owner.` : " You're the only member, so nobody will be left in it.")}
+          </p>
           <LeaveGroupButton groupId={groupId} />
         </section>
       </aside>

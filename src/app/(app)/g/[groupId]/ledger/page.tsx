@@ -8,7 +8,11 @@ import { Avatar } from "@/components/ui/avatar";
 import { SectionHeader } from "@/components/ui/section";
 import { CancelPaymentButton, RecordPaymentForm, RespondButtons, SettleButton } from "@/components/group/ledger-actions";
 
-export const metadata = { title: "Settle up" };
+/** "Settle up · Gym Rats": which group's tab it is, in the browser tab and history. */
+export async function generateMetadata({ params }: { params: Promise<{ groupId: string }> }) {
+  const { group } = await requireMember((await params).groupId);
+  return { title: `Settle up · ${group.name}` };
+}
 
 export default async function LedgerPage({ params }: { params: Promise<{ groupId: string }> }) {
   const { groupId } = await params;

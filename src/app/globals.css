@@ -209,6 +209,18 @@ select optgroup {
   color: var(--color-fg);
 }
 
+@layer base {
+  /* Names, titles and comments can be one long word: wrap it rather than push the page sideways. */
+  body {
+    overflow-wrap: break-word;
+  }
+  /* A one-column grid grows to its widest child, so one long name widened whole pages on phones.
+     (grid-cols-* already use minmax(0, 1fr); this covers the implicit single column.) */
+  .grid > * {
+    min-width: 0;
+  }
+}
+
 @layer components {
   /* A plain panel: flat, one hairline. Bets get the slip treatment below instead. */
   .surface {

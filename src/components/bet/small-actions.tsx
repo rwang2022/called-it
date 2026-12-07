@@ -25,8 +25,9 @@ export function ShareButton({ title, brag = false }: { title: string; brag?: boo
           try {
             await navigator.share({ title: brag ? `Called it: ${title}` : title, url });
             return;
-          } catch {
-            /* user cancelled */
+          } catch (e) {
+            // Closing the share sheet isn't a failure: don't fall through to "Link copied".
+            if (e instanceof DOMException && e.name === "AbortError") return;
           }
         }
         await navigator.clipboard.writeText(url);
@@ -138,16 +139,18 @@ export function CommentPushToggle({ betId, on: initial }: { betId: string; on: b
 
 export function DeleteCommentButton({ id }: { id: string }) {
   const [pending, exec] = useAction();
+  // Shown on hover with a mouse, always on touch screens (no hover there); two taps so a stray one can't delete.
   return (
-    <button
-      type="button"
+    <ConfirmButton
       disabled={pending}
-      onClick={() => exec(() => deleteComment(id))}
-      className="text-faint opacity-0 transition-opacity hover:text-no group-hover:opacity-100"
-      aria-label="Delete comment"
+      onConfirm={() => exec(() => deleteComment(id))}
+      className="text-faint opacity-0 transition-opacity hover:text-no focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+      armedClassName="text-xs font-semibold text-no"
+      confirmLabel="Delete?"
     >
       <Trash2 className="size-3.5" />
-    </button>
+      <span className="sr-only">Delete comment</span>
+    </ConfirmButton>
   );
 }
 

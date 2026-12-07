@@ -1,4 +1,5 @@
 import { edgePoints } from "@/lib/engine/rating";
+import { ScrollToHash } from "@/components/scroll-to-hash";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -88,6 +89,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
   return (
     <div>
+      <ScrollToHash />
       <header className="mb-8 flex animate-rise flex-col items-start gap-5 sm:flex-row sm:items-center">
         <Avatar user={target} size="2xl" className="ring-4 ring-ink-900" />
         <div>
