@@ -45,7 +45,10 @@ export default async function GroupPage({ params, searchParams }: Props) {
 
   type B = (typeof all)[number];
   const isLive = (b: B) => b.status !== "settled" && b.status !== "cancelled";
-  const inTab = (b: B, t: Tab) => (t === "live" ? isLive(b) : b.status === "settled" || (showCancelled && b.status === "cancelled"));
+  // Cancelled and voided bets never paid anyone: kept out of the way unless asked for.
+  const isCalledOff = (b: B) => b.status === "cancelled" || (b.status === "settled" && b.outcome?.type === "void");
+  const isDone = (b: B) => b.status === "settled" && !isCalledOff(b);
+  const inTab = (b: B, t: Tab) => (t === "live" ? isLive(b) : isDone(b) || (showCancelled && isCalledOff(b)));
   const inCat = (b: B) => !cat || b.category === cat;
 
   const tabBets = all.filter((b) => inTab(b, tab));
@@ -54,9 +57,9 @@ export default async function GroupPage({ params, searchParams }: Props) {
   const taking = list.filter((b) => b.phase === "open").sort((a, b) => a.closesAt - b.closesAt);
   const waiting = list.filter((b) => b.phase !== "open").sort((a, b) => a.resolvesAt - b.resolvesAt);
   const settled = [...list].sort((a, b) => (b.settledAt ?? b.createdAt) - (a.settledAt ?? a.createdAt));
-  const cancelledCount = all.filter((b) => b.status === "cancelled" && inCat(b)).length;
+  const cancelledCount = all.filter((b) => isCalledOff(b) && inCat(b)).length;
 
-  const tabCount = (t: Tab) => all.filter((b) => (t === "live" ? isLive(b) : b.status === "settled") && inCat(b)).length;
+  const tabCount = (t: Tab) => all.filter((b) => (t === "live" ? isLive(b) : isDone(b)) && inCat(b)).length;
   const catCounts = new Map(CATEGORIES.map((c) => [c.id, tabBets.filter((b) => b.category === c.id).length]));
   const usedCats = CATEGORIES.filter((c) => (catCounts.get(c.id) ?? 0) > 0 || c.id === cat);
 
@@ -169,7 +172,7 @@ export default async function GroupPage({ params, searchParams }: Props) {
         {tab === "settled" && (cancelledCount > 0 || showCancelled) && (
           <p className="mt-6 text-center text-sm">
             <Link href={href({ cancelled: !showCancelled })} className="text-muted underline underline-offset-2 hover:text-fg">
-              {showCancelled ? "Hide cancelled bets" : `Show cancelled bets (${cancelledCount})`}
+              {showCancelled ? "Hide cancelled and voided bets" : `Show cancelled and voided bets (${cancelledCount})`}
             </Link>
           </p>
         )}

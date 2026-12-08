@@ -280,8 +280,9 @@ export async function recentSettledAcross(groupIds: string[], viewerId: string, 
     .from(bets)
     .where(and(inArray(bets.groupId, groupIds), eq(bets.status, "settled")))
     .orderBy(desc(bets.settledAt))
-    .limit(limit);
-  return hydrateBets(rows, viewerId);
+    .limit(limit * 2);
+  // A voided bet changed nothing (everyone got their stake back), so it isn't news.
+  return hydrateBets(rows.filter((b) => b.outcome?.type !== "void").slice(0, limit), viewerId);
 }
 
 /** Bets in shared groups that `targetId` took part in, newest first. */

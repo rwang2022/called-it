@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, ne, or } from "drizzle-orm";
 import { db, type DB } from "../db";
 import { activity, bets, positions, settlements, type ActivityType } from "../db/schema";
 import { newId } from "../ids";
@@ -36,7 +36,9 @@ export async function recentActivity(groupIds: string[], limit = 30) {
     })
     .from(activity)
     .leftJoin(bets, eq(bets.id, activity.betId))
-    .where(inArray(activity.groupId, groupIds))
+    // A cancelled bet never happened: its "posted" and "cancelled" lines are just clutter here.
+    // (People who were in it still hear about it in their inbox.)
+    .where(and(inArray(activity.groupId, groupIds), or(isNull(activity.betId), ne(bets.status, "cancelled"))))
     .orderBy(desc(activity.createdAt))
     .limit(limit);
   // Payments name both people: "Alex says they paid Jo $20".
