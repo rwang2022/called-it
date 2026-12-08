@@ -230,7 +230,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
           className="range"
           style={{ ["--fill" as string]: fill, ["--pct" as string]: `${((Math.max(minConf, confidence) - minConf) / (99 - minConf)) * 100}%` }}
         />
-        <p className="hint">Used for your forecasting score — be honest, not brave.</p>
+        <p className="hint">Feeds your forecasting score. Calibration beats bravado.</p>
       </div>
 
       <div>
