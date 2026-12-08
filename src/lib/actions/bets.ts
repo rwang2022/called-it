@@ -11,6 +11,9 @@ import { newId } from "../ids";
 import { isCategory } from "../categories";
 import {
   CLAUDE_ID,
+  MAX_STAKE,
+  MIN_STAKE,
+  STAKE_RANGE,
   DAY,
   canCancel,
   canExtendBetting,
@@ -30,8 +33,6 @@ import { withNotifications } from "../notify";
 import { noticeChallenge, noticeComment, noticeNewBet } from "../notify/events";
 import { actionMember, actionUser, fail, run } from "./result";
 
-const MIN_STAKE = 100; // $1
-const MAX_STAKE = 1_000_000; // $10,000
 
 const text = (max: number, label: string) =>
   z
@@ -130,7 +131,7 @@ export async function createBet(input: CreateBetInput) {
     // Stakes
     const money = b.stakeMode === "money";
     const stakeCents = money ? b.stakeCents : 0;
-    if (money && stakeCents < MIN_STAKE) fail("Minimum stake is $1.");
+    if (money && stakeCents < MIN_STAKE) fail("Minimum stake is $0.50.");
     const customStakes = money && b.kind !== "challenge" ? b.customStakes : false;
 
     // Creator's own position
@@ -150,7 +151,7 @@ export async function createBet(input: CreateBetInput) {
         }
       }
       const amount = !money ? 0 : customStakes ? b.mine.amountCents : stakeCents;
-      if (money && (amount < MIN_STAKE || amount > MAX_STAKE)) fail("Stake must be between $1 and $10,000.");
+      if (money && (amount < MIN_STAKE || amount > MAX_STAKE)) fail(`Stake must be between ${STAKE_RANGE}.`);
       myPosition = {
         id: newId(),
         betId,
@@ -241,7 +242,7 @@ export async function takePosition(betId: string, input: z.input<typeof TakePosi
 
     const money = bet.stakeMode === "money";
     const amount = !money ? 0 : bet.customStakes ? p.amountCents : bet.stakeCents;
-    if (money && (amount < MIN_STAKE || amount > MAX_STAKE)) fail("Stake must be between $1 and $10,000.");
+    if (money && (amount < MIN_STAKE || amount > MAX_STAKE)) fail(`Stake must be between ${STAKE_RANGE}.`);
 
     const existing = await db
       .select({ id: positions.id })

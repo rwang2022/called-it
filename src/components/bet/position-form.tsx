@@ -1,7 +1,7 @@
 "use client";
 
 import { lossTo } from "@/lib/engine/payout";
-import { minConfidence } from "@/lib/engine/rules";
+import { MAX_STAKE, MIN_STAKE, minConfidence } from "@/lib/engine/rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Lock, LogOut } from "lucide-react";
 import { takePosition, withdrawPosition } from "@/lib/actions/bets";
@@ -96,7 +96,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
   }, [money_, bet.kind, othersStakes, optionId, amount]);
 
   const sideDone = bet.kind === "challenge" ? task.trim().length > 0 : Boolean(optionId);
-  const stakeDone = !money_ || !bet.customStakes || bet.kind === "challenge" || (amount >= 100 && amount <= 1_000_000);
+  const stakeDone = !money_ || !bet.customStakes || bet.kind === "challenge" || (amount >= MIN_STAKE && amount <= MAX_STAKE);
   const valid = sideDone && stakeDone;
   const missing = !sideDone
     ? bet.kind === "challenge"
@@ -105,7 +105,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
         ? "Pick Yes or No to continue"
         : "Pick an option to continue"
     : !stakeDone
-      ? "Enter a stake from $1 to $10,000"
+      ? "Enter a stake from $0.50 to $10,000"
       : null;
   const pickedLabel = bet.options.find((o) => o.id === optionId)?.label;
 

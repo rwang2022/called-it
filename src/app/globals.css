@@ -147,10 +147,12 @@
     --hue-band: 0.7 0.16;
     --lift: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 18px 36px -24px rgb(0 0 0 / 0.7);
     --stamp-blend: normal;
+    /* The same lamp as by day: a warm amber pool top right is the main light, violet only a cool fill. */
     --lamp:
-      radial-gradient(1100px 620px at 6% -12%, color-mix(in oklab, var(--color-iris) 17%, transparent), transparent 62%),
-      radial-gradient(820px 480px at 100% -8%, color-mix(in oklab, var(--color-gold) 11%, transparent), transparent 62%),
-      radial-gradient(900px 600px at 50% 120%, color-mix(in oklab, var(--color-iris-deep) 9%, transparent), transparent 60%);
+      radial-gradient(1000px 600px at 100% -10%, color-mix(in oklab, #f2a93b 19%, transparent), transparent 66%),
+      radial-gradient(520px 340px at 96% -4%, color-mix(in oklab, #ffcf7a 7%, transparent), transparent 70%),
+      radial-gradient(1000px 600px at 0% -12%, color-mix(in oklab, var(--color-iris) 11%, transparent), transparent 62%),
+      radial-gradient(900px 600px at 50% 120%, color-mix(in oklab, var(--color-iris-deep) 8%, transparent), transparent 60%);
     --grain: 0.055;
     --glow: 1;
     --card: color-mix(in oklab, var(--color-ink-900) 86%, transparent);

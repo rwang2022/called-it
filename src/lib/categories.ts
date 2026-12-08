@@ -38,7 +38,7 @@ export const isCategory = (id: string): id is CategoryId => BY_ID.has(id as Cate
 
 /** Words that give a question's category away. First match with the most hits wins. */
 const CLUES: [CategoryId, RegExp][] = [
-  ["fitness", /\b(pull-?ups?|push-?ups?|sit-?ups?|plank|5k|10k|half[- ]marathon|marathon|gym|bench|squat|deadlift|workout|steps|lbs|kg|pounds|run(s|ning)?|miles?|km|swim|lift|abs|diet|lose \d+|weigh)\b/i],
+  ["fitness", /\b(pull-?ups?|push-?ups?|sit-?ups?|plank|5k|10k|half[- ]marathon|marathon|gym|bench|squat|deadlift|workout|leg day|steps|lbs|kg|pounds|run(s|ning)?|miles?|km|swim|lift|abs|diet|lose \d+|weigh)\b/i],
   ["markets", /(\$[A-Z]{1,5}\b|\b(hit|above|below|over|under|reach) \$\d|\b(stocks?|shares|nasdaq|s&p|dow|btc|bitcoin|eth(ereum)?|crypto|close (above|below)|price target|earnings|fed|interest rates?|inflation|recession|market cap|ipo)\b)/i],
   ["politics", /\b(elections?|vote|votes|senate|congress|president|mayor\w*|governor|bills?|polls?|primary|democrats?|republicans?|parliament|prime minister|supreme court|impeach\w*|campaign)\b/i],
   ["sports", /\b(super bowl|nba|nfl|mlb|nhl|mls|world cup|champions league|premier league|playoffs?|finals|world series|stanley cup|f1|formula 1|grand prix|wimbledon|tennis|golf|match|season|mvp|touchdowns?|goals?|knicks|lakers|celtics|warriors|yankees|dodgers|chiefs|eagles)\b/i],

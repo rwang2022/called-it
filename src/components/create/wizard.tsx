@@ -12,7 +12,7 @@ import { useAction } from "../ui/use-action";
 import { FieldLabel, SidePicker } from "../ui/form-bits";
 import { optionColor } from "../bet/palette";
 import { MIN_OPEN_MS } from "@/lib/engine/rating";
-import { minConfidence } from "@/lib/engine/rules";
+import { MAX_STAKE, MIN_STAKE, STAKE_RANGE, minConfidence } from "@/lib/engine/rules";
 
 type Member = { id: string; name: string; image: string | null };
 type G = { id: string; name: string; hue: number; members: Member[] };
@@ -50,13 +50,17 @@ function presetsResolve(now: number) {
   const eoy = new Date(d.getFullYear(), 11, 31);
   const in3m = new Date(d);
   in3m.setMonth(d.getMonth() + 3);
+  // In time order: in December "3 months" comes after "End of year".
   return [
+    { label: "Today", at: endOfDay(d) },
+    { label: "Tomorrow", at: endOfDay(new Date(now + D)) },
     { label: "End of week", at: endOfDay(eow) },
     { label: "End of month", at: endOfDay(eom) },
-    { label: "3 months", at: endOfDay(in3m) },
     { label: "End of year", at: endOfDay(eoy) },
-  ];
+    { label: "3 months", at: endOfDay(in3m) },
+  ].sort((a, b) => a.at - b.at);
 }
+const endOfMonth = (now: number) => presetsResolve(now).find((p) => p.label === "End of month")!.at;
 const toLocalInput = (ms: number) => {
   const d = new Date(ms);
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -129,8 +133,8 @@ export function CreateBetWizard({
   const [stakeText, setStakeText] = useState(draft && draft.stakeCents > 0 ? String(draft.stakeCents / 100) : "20");
   const [customStakes, setCustomStakes] = useState(draft?.customStakes ?? true);
 
-  const [resolvesAt, setResolvesAt] = useState(() => presetsResolve(Date.now())[1].at);
-  const [closesAt, setClosesAt] = useState(() => Math.min(presetsClose(Date.now())[3].at, presetsResolve(Date.now())[1].at));
+  const [resolvesAt, setResolvesAt] = useState(() => endOfMonth(Date.now()));
+  const [closesAt, setClosesAt] = useState(() => Math.min(presetsClose(Date.now())[3].at, endOfMonth(Date.now())));
   const [judgeMode, setJudgeMode] = useState<JudgeMode>(draft?.judgeMode ?? "creator");
   const [judgeId, setJudgeId] = useState<string | null>(draft?.judgeId ?? null);
 
@@ -226,11 +230,11 @@ export function CreateBetWizard({
     if (!joinNow && kind !== "challenge") return null;
     if (kind !== "challenge" && myOption === null) return kind === "binary" ? "Pick Yes or No (or just host it)." : "Pick an option (or just host it).";
     if (subjectIsMe && kind !== "challenge" && effectiveSide !== null && myOption !== effectiveSide) return "It's about you: pick the side you assigned yourself.";
-    if (stakeMode === "money" && customStakes && kind !== "challenge" && (myAmount < 100 || myAmount > 1_000_000)) return "Your stake must be between $1 and $10,000.";
+    if (stakeMode === "money" && customStakes && kind !== "challenge" && (myAmount < MIN_STAKE || myAmount > MAX_STAKE)) return `Your stake must be between ${STAKE_RANGE}.`;
     return null;
   })();
   const termProblem = ((): { key: TermKey; msg: string } | null => {
-    if (stakeMode === "money" && (stakeCents < 100 || stakeCents > 1_000_000)) return { key: "stakes", msg: "Stakes must be between $1 and $10,000." };
+    if (stakeMode === "money" && (stakeCents < MIN_STAKE || stakeCents > MAX_STAKE)) return { key: "stakes", msg: `Stakes must be between ${STAKE_RANGE}.` };
     if (closesAt < now + 5 * 60 * 1000) return { key: "closes", msg: "Betting should stay open at least 5 more minutes." };
     if (resolvesAt < closesAt) return { key: "resolves", msg: "The result date can't be before betting closes." };
     if (effJudge === "person" && !judgeId) return { key: "judge", msg: "Choose a judge." };
@@ -621,7 +625,7 @@ export function CreateBetWizard({
                   <>
                     {stakeMode === "money" && customStakes && kind !== "challenge" && (
                       <div>
-                        <FieldLabel htmlFor="myamt" done={myAmount >= 100 && myAmount <= 1_000_000} required>
+                        <FieldLabel htmlFor="myamt" done={myAmount >= MIN_STAKE && myAmount <= MAX_STAKE} required>
                           You put in
                         </FieldLabel>
                         <div className="relative">
@@ -1068,8 +1072,8 @@ function TimeField({ label, hint, value, presets, onChange }: { label: string; h
     <div>
       <p className="label">{label}</p>
       <div className="mb-2 flex flex-wrap gap-1.5">
-        {/* Two presets can land on the same moment (end of month = end of year in December): show it once. */}
-        {presets.filter((p, i, all) => all.findIndex((q) => Math.abs(q.at - p.at) < 60_000) === i).map((p) => (
+        {/* Two presets can land on the same moment (end of month = end of year in December): show it once, by the bigger name. */}
+        {presets.filter((p, i, all) => !all.slice(i + 1).some((q) => Math.abs(q.at - p.at) < 60_000)).map((p) => (
           <button key={p.label} onClick={() => onChange(p.at)} className={`btn btn-sm ${Math.abs(p.at - value) < 60_000 ? "btn-light" : "btn-ghost"}`}>
             {p.label}
           </button>

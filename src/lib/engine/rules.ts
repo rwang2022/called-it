@@ -210,3 +210,8 @@ export function canExtendBetting(bet: RuleBet, positions: RulePosition[], userId
   if (newClose > bet.resolvesAt.getTime()) return no("Betting has to close before the result is known.");
   return yes;
 }
+
+/** Money stakes, in cents. Under 50¢ a leftover rounding cent is too big a share of the bet. */
+export const MIN_STAKE = 50;
+export const MAX_STAKE = 1_000_000;
+export const STAKE_RANGE = "$0.50 and $10,000";
