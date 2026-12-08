@@ -27,6 +27,7 @@ import { ThemePicker } from "@/components/profile/theme-picker";
 import { cookies } from "next/headers";
 import { SignInMethods } from "@/components/auth/sign-in-methods";
 import { ProfileEditor } from "@/components/profile/profile-editor";
+import { RecordList } from "@/components/profile/record-list";
 
 type Props = { params: Promise<{ userId: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
@@ -114,7 +115,13 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             sub: s.edge === null ? "no rated calls yet" : "vs the room",
             icon: <Target className="size-3.5" />,
           },
-          { label: "Record", value: s.n ? `${s.wins}–${s.losses}` : "—", sub: s.n ? `${pct(s.winRate)} hit rate` : "no calls yet", icon: <Zap className="size-3.5" /> },
+          {
+            label: "Record",
+            value: s.n ? `${s.wins}–${s.losses}` : "—",
+            sub: s.n ? `${pct(s.winRate)} hit rate` : "no calls yet",
+            icon: <Zap className="size-3.5" />,
+            href: p.record.length ? "#record" : undefined,
+          },
           !isBot
             ? {
                 label: "Net winnings",
@@ -132,6 +139,13 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           },
         ]}
       />
+
+      {p.record.length > 0 && (
+        <section id="record" className="mt-8 scroll-mt-24">
+          <SectionHeader title={isMe ? "Your bets, won and lost" : `${isBot ? "Claude's" : `${firstName(target.name)}'s`} bets, won and lost`} />
+          <RecordList rows={p.record} who={isMe ? "you" : isBot ? "Claude" : firstName(target.name)} tz={tz} />
+        </section>
+      )}
 
       {isMe && !isBot && <ProfileEditor user={target} />}
       {isMe && !isBot && <NotificationSettings publicKey={vapidPublicKey()} commentsOn={!(await commentsMuted(viewer.id))} />}
@@ -196,14 +210,16 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               )}
               <ul className="space-y-2.5">
                 {p.headToHead.map((h) => (
-                  <li key={h.user.id} className="flex items-center gap-3">
-                    <Avatar user={h.user} size="sm" />
-                    <span className="flex-1 truncate text-sm">{h.user.isBot ? "Claude" : firstName(h.user.name)}</span>
-                    <span className="num text-sm">
-                      <span className="text-yes">{h.wins}</span>
-                      <span className="text-faint">–</span>
-                      <span className="text-no">{h.losses}</span>
-                    </span>
+                  <li key={h.user.id}>
+                    <Link href={`/u/${h.user.id}#record`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-1 transition-colors hover:bg-edge/[0.05]">
+                      <Avatar user={h.user} size="sm" />
+                      <span className="flex-1 truncate text-sm">{h.user.isBot ? "Claude" : firstName(h.user.name)}</span>
+                      <span className="num text-sm">
+                        <span className="text-yes">{h.wins}</span>
+                        <span className="text-faint">–</span>
+                        <span className="text-no">{h.losses}</span>
+                      </span>
+                    </Link>
                   </li>
                 ))}
               </ul>

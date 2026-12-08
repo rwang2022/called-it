@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "../db";
-import { bets, groupMembers, groups, positions, reviews, settlements, type Bet } from "../db/schema";
+import { betOptions, bets, groupMembers, groups, positions, reviews, settlements, type Bet } from "../db/schema";
 import { categoryBreakdown, rankBy, statsFor, type ForecasterStats, type Graded } from "../engine/scoring";
 import { onProbation, ratingOutlook, scoreBet, type RatingInput, type ScoredPick } from "../engine/rating";
 import { judgeOf } from "../engine/rules";
@@ -13,7 +13,7 @@ export type StatsFilter = { category?: string | null; sinceMs?: number | null };
 type SettledBundle = {
   bets: Bet[];
   graded: Graded[];
-  challenge: { userId: string; passed: boolean; category: string; settledAt: number }[];
+  challenge: { userId: string; betId: string; passed: boolean; category: string; settledAt: number }[];
 };
 
 /** Every graded call in the given groups. Void bets don't count for or against anyone. */
@@ -57,7 +57,7 @@ export async function settledBundle(groupIds: string[], filter: StatsFilter = {}
       const settledAt = b.settledAt?.getTime() ?? b.updatedAt.getTime();
       if (b.kind === "challenge") {
         if (o.type !== "challenge") continue;
-        challenge.push({ userId: p.userId, passed: o.results[p.id] === "pass", category: b.category, settledAt });
+        challenge.push({ userId: p.userId, betId: b.id, passed: o.results[p.id] === "pass", category: b.category, settledAt });
         continue;
       }
       if (o.type !== "option") continue;
@@ -301,7 +301,9 @@ export async function profileStats(targetId: string, groupIds: string[]) {
   const money = bundle.graded.filter((g) => g.userId === targetId && g.money).sort((a, b) => a.settledAt - b.settledAt);
   let run = 0;
   const pnl = money.map((g) => ({ t: g.settledAt, v: (run += g.netCents) }));
+  const record = await recordRows(targetId, bundle);
   return {
+    record,
     stats,
     categories,
     pnl,
@@ -312,4 +314,78 @@ export async function profileStats(targetId: string, groupIds: string[]) {
     followThrough: { n: challenges.length, passed: challenges.filter((c) => c.passed).length },
     vsClaude,
   };
+}
+
+export type RecordRow = {
+  betId: string;
+  title: string;
+  groupName: string;
+  /** "call": a pick on yes/no or multiple choice. "challenge": did their task or not. */
+  type: "call" | "challenge";
+  won: boolean;
+  /** Counts toward the won–lost record (rated calls only). */
+  counts: boolean;
+  pick: string | null;
+  confidence: number | null;
+  netCents: number;
+  money: boolean;
+  settledAt: number;
+};
+
+/** Every settled bet someone played, newest first, with what they picked and how it went. */
+async function recordRows(targetId: string, bundle: SettledBundle): Promise<RecordRow[]> {
+  const mine = bundle.graded.filter((g) => g.userId === targetId);
+  const challenges = bundle.challenge.filter((c) => c.userId === targetId);
+  const betIds = [...new Set([...mine.map((g) => g.betId), ...bundle.bets.filter((b) => b.kind === "challenge").map((b) => b.id)])];
+  if (betIds.length === 0) return [];
+  const [poss, opts, gs, setts] = await Promise.all([
+    db.select({ betId: positions.betId, optionId: positions.optionId, confidence: positions.confidence, id: positions.id }).from(positions).where(and(inArray(positions.betId, betIds), eq(positions.userId, targetId))),
+    db.select({ id: betOptions.id, label: betOptions.label }).from(betOptions).where(inArray(betOptions.betId, betIds)),
+    db.select({ id: groups.id, name: groups.name }).from(groups).where(inArray(groups.id, [...new Set(bundle.bets.map((b) => b.groupId))])),
+    db.select({ betId: settlements.betId, netCents: settlements.netCents }).from(settlements).where(and(inArray(settlements.betId, betIds), eq(settlements.userId, targetId))),
+  ]);
+  const betById = new Map(bundle.bets.map((b) => [b.id, b]));
+  const pos = new Map(poss.map((p) => [p.betId, p]));
+  const label = new Map(opts.map((o) => [o.id, o.label]));
+  const groupName = new Map(gs.map((g) => [g.id, g.name]));
+  const net = new Map(setts.map((x) => [x.betId, x.netCents]));
+  const rows: RecordRow[] = [];
+  for (const g of mine) {
+    const b = betById.get(g.betId);
+    if (!b) continue;
+    const p = pos.get(g.betId);
+    rows.push({
+      betId: b.id,
+      title: b.title,
+      groupName: groupName.get(b.groupId) ?? "",
+      type: "call",
+      won: g.hit,
+      counts: g.rated,
+      pick: p?.optionId ? (label.get(p.optionId) ?? null) : null,
+      confidence: g.confidence,
+      netCents: g.netCents,
+      money: g.money,
+      settledAt: g.settledAt,
+    });
+  }
+  // Challenges come one row per bet: did they do their task?
+  for (const b of bundle.bets) {
+    if (b.kind !== "challenge" || !pos.has(b.id)) continue;
+    const c = challenges.find((x) => x.betId === b.id);
+    if (!c) continue;
+    rows.push({
+      betId: b.id,
+      title: b.title,
+      groupName: groupName.get(b.groupId) ?? "",
+      type: "challenge",
+      won: c.passed,
+      counts: false,
+      pick: null,
+      confidence: null,
+      netCents: net.get(b.id) ?? 0,
+      money: b.stakeMode === "money",
+      settledAt: c.settledAt,
+    });
+  }
+  return rows.sort((a, b) => b.settledAt - a.settledAt);
 }

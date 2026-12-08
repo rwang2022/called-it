@@ -137,7 +137,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
               {visible.map((r, i) => (
                 <li key={r.user.id}>
                   <Link
-                    href={`/u/${r.user.id}`}
+                    href={`/u/${r.user.id}#record`}
                     className={`grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3.5 transition-colors hover:bg-edge/[0.03] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_5rem_5.5rem_6.5rem] ${
                       r.user.id === user.id ? "bg-iris/[0.06]" : ""
                     }`}
@@ -201,7 +201,7 @@ function Podium({ rows, by }: { rows: LeaderRow[]; by: string }) {
         return (
           <Link
             key={r.user.id}
-            href={`/u/${r.user.id}`}
+            href={`/u/${r.user.id}#record`}
             className="flex w-28 animate-rise flex-col items-center sm:w-36"
             style={{ animationDelay: `${(2 - rank) * 90}ms` }}
           >

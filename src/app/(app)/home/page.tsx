@@ -85,7 +85,7 @@ export default async function Home() {
           <Scorecard
             className="mt-6"
             items={[
-              { label: "Record", value: s.n ? `${s.wins}–${s.losses}` : "—", sub: s.n ? "won–lost" : "no calls yet" },
+              { label: "Record", value: s.n ? `${s.wins}–${s.losses}` : "—", sub: s.n ? "won–lost" : "no calls yet", href: `/u/${user.id}#record` },
               {
                 label: "Net",
                 value: s.stakedCents ? signedMoney(s.netCents) : "—",
