@@ -13,6 +13,8 @@ export type CallPanelProps = {
   options: { id: string; label: string }[];
   participants: { positionId: string; name: string; task: string | null }[];
   early: boolean;
+  /** Betting is still taking picks (calling it closes it). */
+  bettingOpen: boolean;
   revising: boolean;
   claudeFallback: boolean;
 };
@@ -46,7 +48,9 @@ export function CallPanel(p: CallPanelProps) {
             {p.claudeFallback
               ? "Claude couldn't settle this one, so it falls to you as creator. "
               : p.early
-                ? "Calling it now closes betting immediately. "
+                ? p.bettingOpen
+                  ? "Calling it now closes betting immediately. "
+                  : "The result isn't due yet, but you can call it as soon as you know. "
                 : ""}
             Participants get 24 hours to confirm or dispute.
           </p>
@@ -127,7 +131,15 @@ export function CallPanel(p: CallPanelProps) {
       <button
         type="button"
         disabled={!outcome || pending}
-        onClick={() => outcome && exec(() => callBet(p.betId, { outcome, note: note.trim() || null }), { success: "Call made. The 24h review window is open." })}
+        onClick={(e) => {
+          // Folded into "Call it early" / "Revise your call": fold it back once the call is in.
+          const fold = e.currentTarget.closest("details");
+          if (outcome)
+            exec(() => callBet(p.betId, { outcome, note: note.trim() || null }), {
+              success: "Call made. The 24h review window is open.",
+              onDone: () => fold?.removeAttribute("open"),
+            });
+        }}
         className="btn btn-primary btn-lg w-full"
       >
         {pending ? "Submitting…" : "Make the call"}

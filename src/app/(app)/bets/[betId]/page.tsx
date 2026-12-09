@@ -487,7 +487,7 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
           <BinaryBar bet={bet} size="lg" />
         </div>
       )}
-      <div className="space-y-3">
+      <div className="space-y-3 @container">
         {bet.options.map((o, i) => {
           const c = optionColor(bet.kind, i);
           const won = bet.status === "settled" && bet.outcome?.type === "option" && bet.outcome.optionId === o.id;
@@ -522,7 +522,7 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
                   </p>
                 )}
               </div>
-              <div className="flex -space-x-1.5">
+              <div className="hidden -space-x-1.5 @[22rem]:flex">
                 {o.backers.slice(0, 4).map((u) => (
                   <Avatar key={u.id} user={u} size="sm" ring />
                 ))}
@@ -955,6 +955,7 @@ function ActionPanel({
         options={bet.options.map((o) => ({ id: o.id, label: o.label }))}
         participants={bet.positions.filter((p) => !p.user.isBot).map((p) => ({ positionId: p.id, name: firstName(p.user.name), task: p.task }))}
         early={early}
+        bettingOpen={bet.phase === "open"}
         revising={revising}
         claudeFallback={claudeFallback}
       />
