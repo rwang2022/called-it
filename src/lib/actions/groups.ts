@@ -2,7 +2,7 @@
 
 import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
 import { redirect } from "next/navigation";
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "../db";
 import { bets, groupMembers, groups, positions } from "../db/schema";
@@ -26,6 +26,8 @@ export async function createGroup(input: { name: string; hue: number }) {
     await logActivity({ groupId: id, actorId: user.id, type: "member_joined" });
     return id;
   });
+  // The sidebar lists your groups: redraw it, not just the page.
+  if (res.ok) revalidatePath("/", "layout");
   if (res.ok) redirect(`/g/${res.data}?welcome=1`);
   return res;
 }
@@ -43,6 +45,7 @@ export async function joinGroup(code: string) {
     if (inserted.length > 0) await logActivity({ groupId: group.id, actorId: user.id, type: "member_joined" });
     return group.id;
   });
+  if (res.ok) revalidatePath("/", "layout");
   if (res.ok) redirect(`/g/${res.data}`);
   return res;
 }
@@ -115,6 +118,7 @@ export async function leaveGroup(groupId: string) {
     }
     await db.delete(groupMembers).where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, user.id)));
   });
+  if (res.ok) revalidatePath("/", "layout");
   if (res.ok) redirect("/home");
   return res;
 }

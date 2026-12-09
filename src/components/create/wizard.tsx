@@ -11,11 +11,12 @@ import { CategoryIcon } from "../ui/category";
 import { useAction } from "../ui/use-action";
 import { FieldLabel, SidePicker } from "../ui/form-bits";
 import { optionColor } from "../bet/palette";
+import { CopyInvite } from "../group/group-chrome";
 import { MIN_OPEN_MS } from "@/lib/engine/rating";
 import { MAX_STAKE, MIN_STAKE, STAKE_RANGE, minConfidence } from "@/lib/engine/rules";
 
 type Member = { id: string; name: string; image: string | null };
-type G = { id: string; name: string; hue: number; members: Member[] };
+type G = { id: string; name: string; hue: number; inviteCode: string; members: Member[] };
 type Kind = "binary" | "multi" | "challenge";
 type JudgeMode = "creator" | "person" | "claude";
 type TermKey = "stakes" | "closes" | "resolves" | "judge" | "public" | "category" | "details";
@@ -387,6 +388,16 @@ export function CreateBetWizard({
                         </button>
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {others.length === 0 && (
+                  // Alone in the group, nobody can take the other side, and a bet with no takers is called off at close.
+                  <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gold/40 bg-gold/[0.07] p-3.5">
+                    <p className="mr-auto min-w-0 flex-1 text-[0.86rem] leading-snug text-gold">
+                      It&apos;s just you in {group.name} so far. Post away, but invite friends before betting closes or nobody can take the other side.
+                    </p>
+                    <CopyInvite code={group.inviteCode} compact />
                   </div>
                 )}
 

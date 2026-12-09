@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq, notInArray } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { groupMembers, groups } from "@/lib/db/schema";
+import { bets, groupMembers, groups, users } from "@/lib/db/schema";
 import type { Metadata } from "next";
 import { appUrl, getCurrentUser, devLoginEnabled } from "@/lib/auth/current";
 import { inviteTeaser } from "@/lib/data/share";
@@ -13,6 +13,8 @@ import { JoinButton } from "@/components/group/join-button";
 import { GoogleG } from "@/components/auth/google-g";
 import { GroupMonogram, HueGlow, Slip, StubText } from "@/components/ui/slip";
 import { ticketNumber } from "@/lib/ticket-art";
+import { AvatarStack } from "@/components/ui/avatar";
+import { firstName } from "@/lib/format";
 
 type Props = { params: Promise<{ code: string }> };
 
@@ -42,6 +44,28 @@ export default async function JoinPage({ params }: Props) {
   if (group && user && (await membership(group.id, user.id))) redirect(`/g/${group.id}`);
   const [{ n } = { n: 0 }] = group ? await db.select({ n: count() }).from(groupMembers).where(eq(groupMembers.groupId, group.id)) : [];
   const next = `/join/${clean}`;
+  // Who's in and what's going on: first names only, the same people the link was shared among.
+  const [people, [{ live } = { live: 0 }]] = group
+    ? await Promise.all([
+        db
+          .select({ id: users.id, name: users.name, image: users.image, isBot: users.isBot })
+          .from(groupMembers)
+          .innerJoin(users, eq(users.id, groupMembers.userId))
+          .where(eq(groupMembers.groupId, group.id))
+          .orderBy(groupMembers.joinedAt)
+          .limit(8),
+        db.select({ live: count() }).from(bets).where(and(eq(bets.groupId, group.id), notInArray(bets.status, ["settled", "cancelled"]))),
+      ])
+    : [[], []];
+  const names = people.filter((p) => !p.isBot).map((p) => firstName(p.name));
+  const whoIsIn =
+    names.length === 0
+      ? null
+      : n <= 1
+        ? `${names[0]} is waiting for you.`
+        : n === 2
+          ? `${names[0]} and ${names[1]} are in.`
+          : `${names[0]}, ${names[1]} and ${n - 2} more are in.`;
 
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-12 sm:py-16">
@@ -80,6 +104,15 @@ export default async function JoinPage({ params }: Props) {
             <p className="mt-4 max-w-md leading-relaxed text-soft">
               Bets and predictions between friends, with honest track records and Claude at the table.
             </p>
+            {whoIsIn && (
+              <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                <AvatarStack users={people} max={5} size="sm" />
+                <span className="text-soft">
+                  {whoIsIn}
+                  {live > 0 && <span className="text-muted"> {live === 1 ? "1 bet is" : `${live} bets are`} live.</span>}
+                </span>
+              </div>
+            )}
           </Slip>
           <div className="mt-9 w-full max-w-[400px] animate-rise [animation-delay:120ms]">
             {user ? (

@@ -17,7 +17,7 @@ export default async function NewBetPage({ searchParams }: { searchParams: Promi
   const user = await requireUser();
   const sp = await searchParams;
   const mine = await db
-    .select({ id: groups.id, name: groups.name, hue: groups.hue })
+    .select({ id: groups.id, name: groups.name, hue: groups.hue, inviteCode: groups.inviteCode })
     .from(groupMembers)
     .innerJoin(groups, eq(groups.id, groupMembers.groupId))
     .where(eq(groupMembers.userId, user.id))

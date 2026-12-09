@@ -15,12 +15,14 @@ export function RatingChecklist({
   betId,
   outlook,
   judgeName,
+  judgeIsYou,
   canFix,
   claudeAllowed,
 }: {
   betId: string;
   outlook: BetOutlook;
   judgeName: string;
+  judgeIsYou: boolean;
   canFix: boolean;
   claudeAllowed: boolean;
 }) {
@@ -51,8 +53,17 @@ export function RatingChecklist({
         </Item>
         {o.judgeHasStake && (
           <Item ok={false}>
-            {judgeName} is judging <b>and</b> betting. If they call it their own way, their side only counts once someone on another side
-            confirms, or the call survives a dispute vote.
+            {judgeIsYou ? (
+              <>
+                You&apos;re judging <b>and</b> betting. If you call it your own way, your side only counts once someone on another side
+                confirms, or the call survives a dispute vote.
+              </>
+            ) : (
+              <>
+                {judgeName} is judging <b>and</b> betting. If they call it their own way, their side only counts once someone on another
+                side confirms, or the call survives a dispute vote.
+              </>
+            )}
           </Item>
         )}
       </ul>

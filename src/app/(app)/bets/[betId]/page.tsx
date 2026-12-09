@@ -37,9 +37,10 @@ import {
   WinConfetti,
 } from "@/components/bet/small-actions";
 import { requestNow } from "@/lib/now";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { commentMutes, users } from "@/lib/db/schema";
+import { commentMutes, groupMembers, groups, users } from "@/lib/db/schema";
+import { CopyInvite } from "@/components/group/group-chrome";
 import { HueGlow, Slip, Stamp } from "@/components/ui/slip";
 import { smartQuotes, ticketNumber } from "@/lib/ticket-art";
 
@@ -101,6 +102,15 @@ export default async function BetPage({ params, searchParams }: Props) {
       phaseOf(raw, now) === "awaiting" &&
       (raw.claudeResolve === "none" || raw.claudeResolve === "pending"));
   const isNew = sp.new === "1";
+  // Just posted into a group nobody else has joined yet: the invite matters more than the link.
+  const soloGroup = isNew
+    ? await db
+        .select({ inviteCode: groups.inviteCode, members: sql<number>`(select count(*) from ${groupMembers} where ${groupMembers.groupId} = ${groups.id})` })
+        .from(groups)
+        .where(eq(groups.id, bet.groupId))
+        .get()
+        .then((g) => (g && g.members <= 1 ? g.inviteCode : null))
+    : null;
   // Same people noticeComment notifies: anyone with a stake or a say, plus earlier commenters.
   const commentsReachYou =
     [bet.creator.id, bet.judgeMode === "claude" ? null : bet.judge?.id, bet.subject?.id, bet.challengeOpponent?.id].includes(user.id) ||
@@ -140,10 +150,19 @@ export default async function BetPage({ params, searchParams }: Props) {
       {isNew && (
         <div className="surface mb-6 flex animate-rise items-center gap-3 !border-iris/40 !bg-iris/[0.07] p-4 text-sm">
           <Sparkles className="size-5 shrink-0 text-iris" />
-          <p>
-            Bet posted. Share the link in your group chat — only members of <b>{bet.group.name}</b> can see it.
+          <p className="min-w-0 flex-1">
+            {soloGroup ? (
+              <>
+                Bet posted. Nobody else is in <b>{bet.group.name}</b> yet: send the invite so friends can join and take the other side.
+              </>
+            ) : (
+              <>
+                Bet posted. Share the link in your group chat — only members of <b>{bet.group.name}</b> can see it.
+              </>
+            )}
             {bet.isPublic && claudeEnabled() && " Claude is researching its sealed pick now."}
           </p>
+          {soloGroup && <CopyInvite code={soloGroup} compact />}
         </div>
       )}
 
@@ -265,6 +284,7 @@ export default async function BetPage({ params, searchParams }: Props) {
                 betId={bet.id}
                 outlook={outlook}
                 judgeName={bet.judge ? (bet.judge.isBot ? "Claude" : firstName(bet.judge.name)) : "The judge"}
+                judgeIsYou={bet.judge?.id === user.id}
                 canFix={bet.creator.id === user.id}
                 claudeAllowed={bet.isPublic && claudeEnabled()}
               />
