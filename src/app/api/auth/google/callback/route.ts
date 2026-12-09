@@ -67,7 +67,8 @@ export async function GET(req: NextRequest) {
   if (linking) {
     const me = await getCurrentUser();
     if (!me) return fail("oauth_state");
-    const back = new URL(`/u/${me.id}`, req.url);
+    // Back to the Sign-in card (in Settings), where the result or error shows.
+    const back = new URL(`/u/${me.id}#settings`, req.url);
     // Linking adds a way into the account, so it needs a recent sign-in, like changing a password.
     if (!(await isRecentSignIn(jar.get(SESSION_COOKIE)?.value))) {
       back.searchParams.set("error", "reauth");

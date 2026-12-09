@@ -3,7 +3,7 @@ import { ScrollToHash } from "@/components/scroll-to-hash";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { Flame, Swords, Target, TrendingUp, Zap } from "lucide-react";
+import { Flame, Settings, Swords, Target, TrendingUp, Zap } from "lucide-react";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { googleConfigured, requireUser } from "@/lib/auth/current";
@@ -82,6 +82,8 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           const filled = s.calibration.filter((b) => b.n > 0);
           const over = filled.reduce((a, b) => a + (b.predicted - b.actual) * b.n, 0) / Math.max(1, s.n);
           const who = isMe ? "you" : isBot ? "Claude" : firstName(target.name);
+          // A handful of calls can't tell confidence from luck; say so instead of handing out a verdict.
+          if (s.n < 10) return `Early days: ${s.n} calls so far. The read gets real around 10.`;
           if (Math.abs(over) < 0.06) return `Well calibrated: when ${who} ${isMe ? "say" : "says"} 70%, it happens about 70% of the time.`;
           return over > 0
             ? `Overconfident by ~${Math.round(over * 100)} points. ${isMe ? "Your sure things aren't as sure as you think." : "Their sure things come true less often than they say."}`
@@ -91,7 +93,12 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   return (
     <div>
       <ScrollToHash />
-      <header className="mb-8 flex animate-rise flex-col items-start gap-5 sm:flex-row sm:items-center">
+      <header className="relative mb-8 flex animate-rise flex-col items-start gap-5 sm:flex-row sm:items-center">
+        {isMe && !isBot && (
+          <a href="#settings" className="btn btn-ghost btn-sm absolute right-0 top-0">
+            <Settings className="size-4" /> Settings
+          </a>
+        )}
         <Avatar user={target} size="2xl" className="ring-4 ring-ink-900" />
         <div>
           <p className="voice mb-1 text-[1.5rem] text-muted">{isBot ? "AI forecaster" : isMe ? "Your record" : "Forecaster"}</p>
@@ -145,13 +152,6 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           <SectionHeader title={isMe ? "Your bets, won and lost" : `${isBot ? "Claude's" : `${firstName(target.name)}'s`} bets, won and lost`} />
           <RecordList rows={p.record} who={isMe ? "you" : isBot ? "Claude" : firstName(target.name)} tz={tz} />
         </section>
-      )}
-
-      {isMe && !isBot && <ProfileEditor user={target} />}
-      {isMe && !isBot && <NotificationSettings publicKey={vapidPublicKey()} commentsOn={!(await commentsMuted(viewer.id))} />}
-      {isMe && !isBot && <ThemePicker initial={await themeChoice()} />}
-      {isMe && !isBot && (
-        <SignInMethods {...(await signInInfo(viewer.id))} googleAvailable={googleConfigured()} error={sp.error ? (LINK_ERRORS[sp.error] ?? null) : null} />
       )}
 
       {s.n === 0 && p.followThrough.n === 0 ? (
@@ -259,6 +259,16 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             ))}
           </div>
         </>
+      )}
+      {/* Settings last, so the stats read as one story; the header links here. */}
+      {isMe && !isBot && (
+        <section id="settings" className="scroll-mt-24">
+          <SectionHeader title="Settings" />
+          <ProfileEditor user={target} />
+          <NotificationSettings publicKey={vapidPublicKey()} commentsOn={!(await commentsMuted(viewer.id))} />
+          <ThemePicker initial={await themeChoice()} />
+          <SignInMethods {...(await signInInfo(viewer.id))} googleAvailable={googleConfigured()} error={sp.error ? (LINK_ERRORS[sp.error] ?? null) : null} />
+        </section>
       )}
       {isMe && (
         <p className="mt-10 text-center text-xs text-faint">

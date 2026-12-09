@@ -372,7 +372,7 @@ function BetStub({ bet, now, viewerId, mine }: { bet: BetVM; now: number; viewer
   const stake =
     bet.stakeMode === "money"
       ? bet.kind === "challenge"
-        ? `${money(bet.stakeCents)} stake`
+        ? `Loser pays ${money(bet.stakeCents)}`
         : bet.customStakes
           ? bet.phase === "open"
             ? "Pick your stake"
@@ -414,7 +414,7 @@ function ScoreReceipt({ bet, picks, viewerId }: { bet: BetVM; picks: ScoredPick[
         <h2 className="text-lg font-semibold">{mine ? "Your score on this bet" : "How everyone scored"}</h2>
         {mine && <span className={`display num text-[2rem] leading-none ${(mine.edge ?? 0) >= 0 ? "text-yes" : "text-no"}`}>{edgePoints(mine.edge)}</span>}
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4rem] gap-x-3 gap-y-2 text-sm">
+      <div className="grid grid-cols-[minmax(0,1fr)_2.75rem_2.75rem] gap-x-3 gap-y-2 text-sm">
         <span className="eyebrow">Forecast</span>
         <span className="eyebrow text-right">Brier</span>
         <span className="eyebrow text-right">Edge</span>
@@ -423,8 +423,11 @@ function ScoreReceipt({ bet, picks, viewerId }: { bet: BetVM; picks: ScoredPick[
           const me = p.userId === viewerId;
           return (
             <div key={p.userId} className="contents">
-              <span className={`min-w-0 truncate ${me ? "font-semibold" : "text-soft"}`}>
-                {me ? "You" : u.isBot ? "Claude" : firstName(u.name)} · {label.get(p.optionId ?? "") ?? "—"}, {p.confidence}%
+              <span className="min-w-0">
+                <span className={`block truncate ${me ? "font-semibold" : "text-soft"}`}>{me ? "You" : u.isBot ? "Claude" : firstName(u.name)}</span>
+                <span className="block break-words text-xs text-muted">
+                  {label.get(p.optionId ?? "") ?? "—"}, {p.confidence}% sure
+                </span>
               </span>
               <span className="num text-right text-soft">{p.brier.toFixed(2)}</span>
               <span className={`num text-right ${(p.edge ?? 0) > 0.005 ? "text-yes" : (p.edge ?? 0) < -0.005 ? "text-no" : "text-soft"}`}>{edgePoints(p.edge)}</span>
@@ -789,7 +792,7 @@ function Outcome({
           {bet.settledAt && <> · {formatDateTime(bet.settledAt, tz)}</>}
         </p>
         {rows.length > 0 && (
-          <ul className="relative mt-5 grid gap-2 sm:grid-cols-2">
+          <ul className="relative mt-5 grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2">
             {rows.map((p) => {
               const s = byUser.get(p.user.id);
               const tone = s?.result === "win" ? "text-yes" : s?.result === "loss" ? "text-no" : "text-muted";
