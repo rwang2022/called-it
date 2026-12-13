@@ -30,7 +30,17 @@ export type BetBrief = {
   options: { id: string; label: string }[];
 };
 
-export type Usage = { inputTokens: number; outputTokens: number; searches: number };
+export type Usage = { inputTokens: number; outputTokens: number; searches: number; searchErrors: string[] };
+
+/** Every web search in the run came back as an error, so Claude answered without looking anything up. */
+export class BlindRunError extends Error {
+  constructor(public usage: Usage) {
+    super(`Web search failed (${[...new Set(usage.searchErrors)].join(", ")}), so Claude had nothing to go on`);
+  }
+}
+
+/** Searches were tried and none returned results. */
+const blind = (u: Usage, okSearches: number) => u.searchErrors.length > 0 && okSearches === 0;
 
 const SourceSchema = z.object({ title: z.string().max(300), url: z.string().url().max(2000) });
 
@@ -102,7 +112,8 @@ type Tools = Anthropic.Beta.BetaToolUnion[];
 /** One research-then-submit exchange. Handles pause_turn and nudges if Claude forgets the tool. */
 async function runWithSubmitTool(system: string, prompt: string, tools: Tools, submitName: string) {
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
-  const usage: Usage = { inputTokens: 0, outputTokens: 0, searches: 0 };
+  const usage: Usage = { inputTokens: 0, outputTokens: 0, searches: 0, searchErrors: [] };
+  let okSearches = 0;
 
   for (let turn = 0; turn < 5; turn++) {
     const res = await client().beta.messages.create({
@@ -118,6 +129,11 @@ async function runWithSubmitTool(system: string, prompt: string, tools: Tools, s
     usage.inputTokens += res.usage.input_tokens + (res.usage.cache_read_input_tokens ?? 0);
     usage.outputTokens += res.usage.output_tokens;
     usage.searches += res.usage.server_tool_use?.web_search_requests ?? 0;
+    for (const b of res.content) {
+      if (b.type !== "web_search_tool_result") continue;
+      if (Array.isArray(b.content)) okSearches++;
+      else usage.searchErrors.push(b.content.error_code);
+    }
 
     if (res.stop_reason === "refusal") throw new Error("Claude declined this request");
     const call = res.content.find(
@@ -125,7 +141,7 @@ async function runWithSubmitTool(system: string, prompt: string, tools: Tools, s
     );
     if (call) {
       if (res.stop_reason === "max_tokens") throw new Error("Response was cut off");
-      return { input: call.input, usage };
+      return { input: call.input, usage, blind: blind(usage, okSearches) };
     }
     messages.push({ role: "assistant", content: res.content });
     if (res.stop_reason === "pause_turn") continue;
@@ -139,9 +155,10 @@ const cleanSources = (s: Source[]) =>
   s.filter((x) => /^https?:\/\//.test(x.url)).slice(0, 4).map((x) => ({ title: x.title.slice(0, 160), url: x.url }));
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const MOCK_USAGE: Usage = { inputTokens: 0, outputTokens: 0, searches: 0 };
+const MOCK_USAGE: Usage = { inputTokens: 0, outputTokens: 0, searches: 0, searchErrors: [] };
 
-export async function predictBet(b: BetBrief) {
+/** `allowBlind`: on the last try, a pick made without search beats no pick (Claude says so in its reasoning). */
+export async function predictBet(b: BetBrief, { allowBlind = false } = {}) {
   const ids = b.options.map((o) => o.id);
   if (mockMode()) {
     await sleep(4000);
@@ -172,7 +189,8 @@ export async function predictBet(b: BetBrief) {
       additionalProperties: false,
     },
   };
-  const { input, usage } = await runWithSubmitTool(PREDICT_SYSTEM, `${describe(b)}\n\nResearch this, then call submit_prediction.`, [webSearch, tool], tool.name);
+  const { input, usage, blind } = await runWithSubmitTool(PREDICT_SYSTEM, `${describe(b)}\n\nResearch this, then call submit_prediction.`, [webSearch, tool], tool.name);
+  if (blind && !allowBlind) throw new BlindRunError(usage);
   const parsed = PredictionSchema.parse(input);
   if (!ids.includes(parsed.option_id)) throw new Error("Claude picked an unknown option");
   return {
@@ -220,7 +238,9 @@ export async function resolveBet(b: BetBrief): Promise<Resolution> {
       additionalProperties: false,
     },
   };
-  const { input, usage } = await runWithSubmitTool(RESOLVE_SYSTEM, `${describe(b)}\n\nFind out what happened, then call submit_resolution.`, [webSearch, tool], tool.name);
+  const { input, usage, blind } = await runWithSubmitTool(RESOLVE_SYSTEM, `${describe(b)}\n\nFind out what happened, then call submit_resolution.`, [webSearch, tool], tool.name);
+  // Never judge a bet without evidence; retry later, then hand it to the humans.
+  if (blind) throw new BlindRunError(usage);
   const parsed = ResolutionSchema.parse(input);
   const base = { explanation: parsed.explanation.trim(), sources: cleanSources(parsed.sources), usage };
   if (parsed.verdict === "void") return { verdict: "void", ...base };

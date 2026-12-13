@@ -7,7 +7,7 @@ import { CLAUDE_ID } from "../engine/rules";
 import { categoryOf } from "../categories";
 import { logActivity } from "../data/activity";
 import { claudeWorkDue, optionsFor, proposeOutcome } from "../server/lifecycle";
-import { claudeEnabled, predictBet, resolveBet, type BetBrief, type Usage } from "./agent";
+import { BlindRunError, claudeEnabled, predictBet, resolveBet, type BetBrief, type Usage } from "./agent";
 import { withNotifications } from "../notify";
 import { sweepTimedNotices } from "../notify/events";
 
@@ -34,7 +34,8 @@ async function recordRun(bet: Bet, kind: "predict" | "resolve", ok: boolean, usa
     inputTokens: usage?.inputTokens ?? 0,
     outputTokens: usage?.outputTokens ?? 0,
     searches: usage?.searches ?? 0,
-    error: error?.slice(0, 500) ?? null,
+    // Keep search failures even on runs that succeeded, so "why didn't it look it up?" has an answer.
+    error: (error ?? (usage?.searchErrors.length ? `Search errors: ${usage.searchErrors.join(", ")}` : undefined))?.slice(0, 500) ?? null,
   });
 }
 
@@ -52,6 +53,7 @@ async function brief(bet: Bet): Promise<BetBrief> {
 }
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const usageOf = (e: unknown) => (e instanceof BlindRunError ? e.usage : null);
 
 /** Claim the job atomically so concurrent triggers can't double-run (and double-bill). */
 async function claim(betId: string, job: "predict" | "resolve") {
@@ -88,7 +90,7 @@ export async function runClaudePredict(betId: string) {
     return;
   }
   try {
-    const result = await predictBet(await brief(bet));
+    const result = await predictBet(await brief(bet), { allowBlind: bet.claudeAttempts >= MAX_PREDICT_ATTEMPTS });
     await recordRun(bet, "predict", true, result.usage);
     // Never let Claude pick after betting closes — it would have an information edge.
     const fresh = await db.select().from(bets).where(eq(bets.id, betId)).get();
@@ -113,7 +115,7 @@ export async function runClaudePredict(betId: string) {
     await logActivity({ groupId: bet.groupId, betId, actorId: CLAUDE_ID, type: "claude_predicted" });
   } catch (e) {
     console.error("Claude predict failed", betId, e);
-    await recordRun(bet, "predict", false, null, errMsg(e));
+    await recordRun(bet, "predict", false, usageOf(e), errMsg(e));
     await db
       .update(bets)
       .set({ claudePredict: bet.claudeAttempts >= MAX_PREDICT_ATTEMPTS ? "failed" : "pending" })
@@ -159,7 +161,7 @@ async function resolveInner(betId: string, { force = false }: { force?: boolean 
     return { ok: true as const, verdict: r.verdict };
   } catch (e) {
     console.error("Claude resolve failed", betId, e);
-    await recordRun(bet, "resolve", false, null, errMsg(e));
+    await recordRun(bet, "resolve", false, usageOf(e), errMsg(e));
     const giveUp = bet.claudeAttempts >= MAX_RESOLVE_ATTEMPTS;
     await db
       .update(bets)
