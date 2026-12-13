@@ -8,6 +8,7 @@ import { pendingPaymentsFor } from "@/lib/data/ledger";
 import { BottomNav, MobileHeader, Sidebar } from "@/components/shell/nav";
 import { PushSync } from "@/components/push/push-sync";
 import { PresenceHeartbeat } from "@/components/presence/presence";
+import { RefreshOnArrive } from "@/components/shell/refresh-on-arrive";
 import { pushConfigured } from "@/lib/notify";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -37,6 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <BottomNav userId={user.id} inbox={inbox} />
       <PushSync enabled={pushConfigured()} />
       <PresenceHeartbeat />
+      <RefreshOnArrive />
     </div>
   );
 }

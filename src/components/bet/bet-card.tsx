@@ -61,6 +61,7 @@ export function BetCard({ bet, now, showGroup = false, index = 0 }: { bet: BetVM
   return (
     <Link
       href={`/bets/${bet.id}`}
+      prefetch
       className="slip-card group relative flex animate-rise flex-col overflow-hidden"
       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
     >

@@ -1,6 +1,8 @@
 # Cloudflare Worker that calls Called It's /api/cron every 15 minutes, so clock-driven
 # notifications (bet due, Claude's pick revealed, review windows settling) go out promptly.
 # Vercel's Hobby plan only allows a daily cron; this is the free stand-in.
+# In between, every 3 minutes, it loads the landing page to keep a server warm
+# (an idle site otherwise costs the next visitor a ~1.5s cold start).
 #
 # Deploy:      npx wrangler@4 deploy                (from this folder)
 # Secret:      npx wrangler@4 secret put CRON_SECRET (must match CRON_SECRET in Vercel)
@@ -12,6 +14,7 @@ workers_dev = false
 
 [vars]
 TARGET = "https://calledit.rwang.dev/api/cron"
+WARM_TARGET = "https://calledit.rwang.dev/"
 
 [triggers]
-crons = ["*/15 * * * *"]
+crons = ["*/3 * * * *"]

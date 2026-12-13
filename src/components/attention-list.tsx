@@ -29,7 +29,7 @@ export function AttentionList({ items, payments = [], now }: { items: AttentionI
         const Icon = m.icon;
         const deadline = kind === "review" ? bet.reviewDeadline : kind === "vote" ? bet.voteDeadline : kind === "challenge" ? bet.closesAt : null;
         return (
-          <Link key={`${kind}-${bet.id}`} href={`/bets/${bet.id}`} className="flex items-center gap-3.5 p-4 transition-colors hover:bg-edge/[0.03]">
+          <Link key={`${kind}-${bet.id}`} href={`/bets/${bet.id}`} prefetch className="flex items-center gap-3.5 p-4 transition-colors hover:bg-edge/[0.03]">
             <span
               className="grid size-10 shrink-0 place-items-center rounded-full"
               style={{ background: `color-mix(in oklab, ${m.color} 13%, transparent)`, color: m.color }}

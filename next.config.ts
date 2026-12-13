@@ -16,6 +16,12 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   cacheComponents: false,
   poweredByHeader: false,
+  experimental: {
+    // Pages you just left come back instantly (back/forward, tab hopping) for 30s.
+    // Every arrival still refreshes itself in the background (RefreshOnArrive),
+    // and any mutation clears this cache, so instant never means out of date.
+    staleTimes: { dynamic: 30 },
+  },
   turbopack: {
     rules: {
       "*.css": {

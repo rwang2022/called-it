@@ -29,6 +29,7 @@ export function Sidebar({ user, groups, inbox }: { user: AvatarUser; groups: Nav
   const item = (href: string, label: string, Icon: typeof House, badge?: number) => (
     <Link
       href={href}
+      prefetch
       className={`flex h-10 items-center gap-3 rounded-xl px-3 text-[0.93rem] font-medium transition-colors ${
         active(href) ? "bg-edge/[0.08] text-fg" : "text-muted hover:bg-edge/[0.04] hover:text-fg"
       }`}
@@ -43,7 +44,7 @@ export function Sidebar({ user, groups, inbox }: { user: AvatarUser; groups: Nav
       <Link href="/home" className="mb-8 px-2">
         <Logo />
       </Link>
-      <Link href="/bets/new" className="btn btn-primary mb-6 w-full">
+      <Link href="/bets/new" prefetch className="btn btn-primary mb-6 w-full">
         <Plus className="size-4" strokeWidth={2.6} /> New bet
       </Link>
       <nav className="space-y-1">
@@ -62,6 +63,7 @@ export function Sidebar({ user, groups, inbox }: { user: AvatarUser; groups: Nav
           <Link
             key={g.id}
             href={`/g/${g.id}`}
+            prefetch
             className={`flex h-10 items-center gap-3 rounded-xl px-3 text-[0.93rem] transition-colors ${
               active(`/g/${g.id}`) ? "bg-edge/[0.08] text-fg" : "text-muted hover:bg-edge/[0.04] hover:text-fg"
             }`}
@@ -98,6 +100,7 @@ export function BottomNav({ userId, inbox }: { userId: string; inbox: number }) 
   const tab = (href: string, label: string, Icon: typeof House, badge = 0) => (
     <Link
       href={href}
+      prefetch
       className={`relative flex flex-1 flex-col items-center justify-center gap-1 pt-2 text-[11px] font-semibold transition-colors ${
         active(href) ? "text-fg" : "text-muted"
       }`}
@@ -125,6 +128,7 @@ export function BottomNav({ userId, inbox }: { userId: string; inbox: number }) 
         <div className="flex flex-1 items-center justify-center">
           <Link
             href="/bets/new"
+            prefetch
             aria-label="New bet"
             className="grid size-[52px] -translate-y-3.5 place-items-center rounded-full bg-iris text-on-accent shadow-[inset_0_-3px_0_rgb(0_0_0/.2)] ring-[5px] ring-ink-900 transition-transform active:scale-95"
           >
