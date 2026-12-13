@@ -27,12 +27,19 @@ export async function membership(groupId: string, userId: string) {
 /** Resolves the signed-in user and the group, or 404s if they aren't a member. */
 export async function requireMember(groupId: string) {
   const user = await requireUser();
-  const group = await db.select().from(groups).where(eq(groups.id, groupId)).get();
+  const [group, m] = await Promise.all([db.select().from(groups).where(eq(groups.id, groupId)).get(), membership(groupId, user.id)]);
   if (!group) notFound();
-  const m = await membership(groupId, user.id);
   if (!m) notFound();
   return { user, group, role: m.role };
 }
+
+/** The user's groups as a subquery, so a query can filter by them without waiting for the list first. */
+export const groupsOfUser = (userId: string) =>
+  db.select({ id: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, userId));
+
+/** A list of group ids, or the groups of a user as a subquery. */
+export type GroupScope = string[] | ReturnType<typeof groupsOfUser>;
+export const scopeIsEmpty = (g: GroupScope) => Array.isArray(g) && g.length === 0;
 
 export async function myGroupIds(userId: string): Promise<string[]> {
   const rows = await db.select({ id: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, userId));

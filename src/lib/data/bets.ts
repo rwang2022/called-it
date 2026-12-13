@@ -1,10 +1,11 @@
 import "server-only";
-import { and, desc, eq, inArray, ne, notInArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, notInArray, or } from "drizzle-orm";
 import { db } from "../db";
 import {
   betOptions,
   bets,
   comments,
+  groupMembers,
   groups,
   positions,
   reviews,
@@ -12,10 +13,11 @@ import {
   type Bet,
   type Outcome,
   type Source,
+  users,
 } from "../db/schema";
 import { crowdForecast, poolStats } from "../engine/payout";
 import { CLAUDE_ID, canJudge, judgeOf, phaseOf, tally, type Phase } from "../engine/rules";
-import { usersById, type MiniUser } from "./common";
+import { miniUserCols, scopeIsEmpty, type GroupScope, type MiniUser } from "./common";
 
 export type PositionVM = {
   id: string;
@@ -105,7 +107,10 @@ const isRevealed = (b: Bet, now: number) => b.status !== "open" || now >= b.clos
 export async function hydrateBets(rows: Bet[], viewerId: string, now = Date.now()): Promise<BetVM[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((b) => b.id);
-  const [opts, poss, grps, setts] = await Promise.all([
+  const direct = [...rows.flatMap((b) => [b.creatorId, b.subjectId, b.judgeId, b.challengeOpponentId, b.proposedById]), CLAUDE_ID].filter(
+    (x): x is string => Boolean(x),
+  );
+  const [opts, poss, grps, setts, peopleRows] = await Promise.all([
     db.select().from(betOptions).where(inArray(betOptions.betId, ids)).orderBy(betOptions.sortOrder),
     db.select().from(positions).where(inArray(positions.betId, ids)).orderBy(positions.createdAt),
     db
@@ -116,13 +121,18 @@ export async function hydrateBets(rows: Bet[], viewerId: string, now = Date.now(
       .select()
       .from(settlements)
       .where(and(inArray(settlements.betId, ids), eq(settlements.userId, viewerId))),
+    // Everyone named on the bets plus everyone with a position, in the same round trip.
+    db
+      .select(miniUserCols)
+      .from(users)
+      .where(
+        or(
+          inArray(users.id, [...new Set(direct)]),
+          inArray(users.id, db.select({ id: positions.userId }).from(positions).where(inArray(positions.betId, ids))),
+        ),
+      ),
   ]);
-  const userIds = [
-    ...rows.flatMap((b) => [b.creatorId, b.subjectId, b.judgeId, b.challengeOpponentId, b.proposedById]),
-    ...poss.map((p) => p.userId),
-    CLAUDE_ID,
-  ].filter((x): x is string => Boolean(x));
-  const people = await usersById(userIds);
+  const people = new Map<string, MiniUser>(peopleRows.map((r) => [r.id, r]));
   const groupMap = new Map(grps.map((g) => [g.id, g]));
   const settleMap = new Map(setts.map((s) => [s.betId, s]));
   const unknown: MiniUser = { id: "?", name: "Someone", image: null, isBot: false };
@@ -223,17 +233,27 @@ export async function hydrateBets(rows: Bet[], viewerId: string, now = Date.now(
 }
 
 export async function betDetail(betId: string, viewerId: string) {
-  const row = await db.select().from(bets).where(eq(bets.id, betId)).get();
-  if (!row) return null;
-  const [vm] = await hydrateBets([row], viewerId);
-  const [revs, comms] = await Promise.all([
+  // Everything that only needs the bet id goes out in one round trip.
+  const [row, revs, comms, peopleRows, allPositions, bySettle] = await Promise.all([
+    db.select().from(bets).where(eq(bets.id, betId)).get(),
     db.select().from(reviews).where(eq(reviews.betId, betId)).orderBy(reviews.createdAt),
     db.select().from(comments).where(eq(comments.betId, betId)).orderBy(comments.createdAt),
+    db
+      .select(miniUserCols)
+      .from(users)
+      .where(
+        or(
+          inArray(users.id, db.select({ id: reviews.userId }).from(reviews).where(eq(reviews.betId, betId))),
+          inArray(users.id, db.select({ id: comments.userId }).from(comments).where(eq(comments.betId, betId))),
+        ),
+      ),
+    db.select({ userId: positions.userId }).from(positions).where(eq(positions.betId, betId)),
+    db.select().from(settlements).where(eq(settlements.betId, betId)),
   ]);
-  const people = await usersById([...revs.map((r) => r.userId), ...comms.map((c) => c.userId)]);
-  const allPositions = await db.select({ userId: positions.userId }).from(positions).where(eq(positions.betId, betId));
+  if (!row) return null;
+  const [vm] = await hydrateBets([row], viewerId);
+  const people = new Map<string, MiniUser>(peopleRows.map((r) => [r.id, r]));
   const t = tally(row, allPositions, revs);
-  const bySettle = await db.select().from(settlements).where(eq(settlements.betId, betId));
   return {
     bet: vm,
     raw: row,
@@ -262,8 +282,8 @@ export async function groupBets(groupId: string, viewerId: string, limit = 200) 
 }
 
 /** Bets across all of a user's groups that are still live (not settled or cancelled). */
-export async function liveBetsAcross(groupIds: string[], viewerId: string) {
-  if (groupIds.length === 0) return [];
+export async function liveBetsAcross(groupIds: GroupScope, viewerId: string) {
+  if (scopeIsEmpty(groupIds)) return [];
   const rows = await db
     .select()
     .from(bets)
@@ -304,13 +324,32 @@ export type AttentionItem = {
 };
 
 /** Everything waiting on this user, across their groups. */
-export async function attentionFor(userId: string, groupIds: string[], live?: BetVM[]): Promise<AttentionItem[]> {
-  if (groupIds.length === 0) return [];
-  const list = live ?? (await liveBetsAcross(groupIds, userId));
-  const ids = list.map((b) => b.id);
-  const revs = ids.length
-    ? await db.select().from(reviews).where(and(inArray(reviews.betId, ids), eq(reviews.userId, userId)))
-    : [];
+export async function attentionFor(
+  userId: string,
+  groupIds: GroupScope,
+  live?: BetVM[] | Promise<BetVM[]>,
+): Promise<AttentionItem[]> {
+  if (scopeIsEmpty(groupIds)) return [];
+  // The viewer's reviews on any live bet in scope: a superset of the ones on `list`,
+  // fetched alongside it instead of after it. Only matches by bet id are used below.
+  const [list, revs] = await Promise.all([
+    live ?? liveBetsAcross(groupIds, userId),
+    db
+      .select()
+      .from(reviews)
+      .where(
+        and(
+          eq(reviews.userId, userId),
+          inArray(
+            reviews.betId,
+            db
+              .select({ id: bets.id })
+              .from(bets)
+              .where(and(inArray(bets.groupId, groupIds), notInArray(bets.status, ["settled", "cancelled"]))),
+          ),
+        ),
+      ),
+  ]);
   const items: AttentionItem[] = [];
   for (const b of list) {
     if (b.status === "open" && b.viewerIsJudge && b.phase === "awaiting" && b.positions.length > 0) {
@@ -334,6 +373,16 @@ export async function attentionFor(userId: string, groupIds: string[], live?: Be
     }
   }
   return items;
+}
+
+/** The bet's group, only if `userId` is a member of it: one round trip instead of two. */
+export async function memberGroupOf(betId: string, userId: string) {
+  return db
+    .select({ groupId: bets.groupId, title: bets.title })
+    .from(bets)
+    .innerJoin(groupMembers, and(eq(groupMembers.groupId, bets.groupId), eq(groupMembers.userId, userId)))
+    .where(eq(bets.id, betId))
+    .get();
 }
 
 export async function groupOf(betId: string) {

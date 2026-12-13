@@ -1,6 +1,7 @@
 import { edgePoints } from "@/lib/engine/rating";
 import { ScrollToHash } from "@/components/scroll-to-hash";
 import Link from "next/link";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { Flame, Settings, Swords, Target, TrendingUp, Zap } from "lucide-react";
@@ -31,16 +32,20 @@ import { RecordList } from "@/components/profile/record-list";
 
 type Props = { params: Promise<{ userId: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
-async function load(userId: string) {
+/** Shared by the page and its metadata within one request. */
+const load = cache(async (userId: string) => {
   const viewer = await requireUser();
-  const target = await db.select({ id: users.id, name: users.name, image: users.image, isBot: users.isBot, createdAt: users.createdAt }).from(users).where(eq(users.id, userId)).get();
+  const [target, mine, theirs] = await Promise.all([
+    db.select({ id: users.id, name: users.name, image: users.image, isBot: users.isBot, createdAt: users.createdAt }).from(users).where(eq(users.id, userId)).get(),
+    myGroupIds(viewer.id),
+    myGroupIds(userId),
+  ]);
   if (!target) notFound();
-  const mine = await myGroupIds(viewer.id);
   // Privacy: you only see someone's record from groups you share.
-  const shared = target.id === CLAUDE_ID || target.id === viewer.id ? mine : (await myGroupIds(target.id)).filter((g) => mine.includes(g));
+  const shared = target.id === CLAUDE_ID || target.id === viewer.id ? mine : theirs.filter((g) => mine.includes(g));
   if (shared.length === 0 && target.id !== viewer.id) notFound();
   return { viewer, target, shared };
-}
+});
 
 export async function generateMetadata({ params }: Props) {
   const { userId } = await params;
@@ -66,7 +71,14 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const { userId } = await params;
   const sp = await searchParams;
   const { viewer, target, shared } = await load(userId);
-  const [p, history, tz] = await Promise.all([profileStats(target.id, shared), betsInvolving(target.id, shared, viewer.id), viewerTimeZone()]);
+  const settings = target.id === viewer.id && !target.isBot;
+  const [p, history, tz, muted, signIn] = await Promise.all([
+    profileStats(target.id, shared),
+    betsInvolving(target.id, shared, viewer.id),
+    viewerTimeZone(),
+    settings ? commentsMuted(viewer.id) : false,
+    settings ? signInInfo(viewer.id) : null,
+  ]);
   const s = p.stats;
   const now = requestNow();
   const isMe = target.id === viewer.id;
@@ -265,9 +277,9 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         <section id="settings" className="scroll-mt-24">
           <SectionHeader title="Settings" />
           <ProfileEditor user={target} />
-          <NotificationSettings publicKey={vapidPublicKey()} commentsOn={!(await commentsMuted(viewer.id))} />
+          <NotificationSettings publicKey={vapidPublicKey()} commentsOn={!muted} />
           <ThemePicker initial={await themeChoice()} />
-          <SignInMethods {...(await signInInfo(viewer.id))} googleAvailable={googleConfigured()} error={sp.error ? (LINK_ERRORS[sp.error] ?? null) : null} />
+          <SignInMethods {...signIn!} googleAvailable={googleConfigured()} error={sp.error ? (LINK_ERRORS[sp.error] ?? null) : null} />
         </section>
       )}
       {isMe && (

@@ -6,8 +6,7 @@ import { edgePoints, type ScoredPick } from "@/lib/engine/rating";
 import { computePayouts } from "@/lib/engine/payout";
 import { RatingChecklist } from "@/components/bet/rating-checklist";
 import { requireUser } from "@/lib/auth/current";
-import { membership } from "@/lib/data/common";
-import { betDetail, groupOf, type BetVM, type PositionVM } from "@/lib/data/bets";
+import { betDetail, memberGroupOf, type BetVM, type PositionVM } from "@/lib/data/bets";
 import { canPropose, canReview, canTakePosition, claudeFallbackOpen, phaseOf } from "@/lib/engine/rules";
 import { housekeeping } from "@/lib/server/housekeeping";
 import { claudeEnabled } from "@/lib/claude/agent";
@@ -52,10 +51,8 @@ type Props = { params: Promise<{ betId: string }>; searchParams: Promise<{ new?:
 export async function generateMetadata({ params }: Props) {
   const { betId } = await params;
   const user = await requireUser();
-  const g = await groupOf(betId);
-  if (!g || !(await membership(g.groupId, user.id))) return { title: "Bet" };
-  const d = await betDetail(betId, user.id);
-  return { title: d?.bet.title ?? "Bet" };
+  const g = await memberGroupOf(betId, user.id);
+  return { title: g?.title ?? "Bet" };
 }
 
 /** Offer "give people more time" once a bet with nobody to beat is within a day of closing. */
@@ -65,20 +62,21 @@ export default async function BetPage({ params, searchParams }: Props) {
   const { betId } = await params;
   const sp = await searchParams;
   const user = await requireUser();
-  const g = await groupOf(betId);
-  if (!g || !(await membership(g.groupId, user.id))) notFound();
+  const g = await memberGroupOf(betId, user.id);
+  if (!g) notFound();
   await housekeeping([g.groupId]);
-  const d = await betDetail(betId, user.id);
+  // betOutlook checks for itself that the bet is open (null otherwise), so it can run alongside.
+  const [d, scores, outlook, mute, me] = await Promise.all([
+    betDetail(betId, user.id),
+    betScores(betId),
+    betOutlook(betId),
+    db.select({ betId: commentMutes.betId }).from(commentMutes).where(and(eq(commentMutes.betId, betId), eq(commentMutes.userId, user.id))).get(),
+    db.select({ muteComments: users.muteComments }).from(users).where(eq(users.id, user.id)).get(),
+  ]);
   if (!d) notFound();
   const { bet, raw, tally } = d;
   const now = requestNow();
   const tz = await viewerTimeZone();
-  const [scores, outlook, mute, me] = await Promise.all([
-    betScores(betId),
-    bet.status === "open" ? betOutlook(betId) : null,
-    db.select({ betId: commentMutes.betId }).from(commentMutes).where(and(eq(commentMutes.betId, betId), eq(commentMutes.userId, user.id))).get(),
-    db.select({ muteComments: users.muteComments }).from(users).where(eq(users.id, user.id)).get(),
-  ]);
   const rating = scores?.rating ?? null;
 
   const humanPositions = bet.positions.filter((p) => !p.user.isBot);

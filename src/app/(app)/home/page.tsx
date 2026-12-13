@@ -60,15 +60,15 @@ export default async function Home() {
     );
   }
 
-  const live = await liveBetsAcross(groupIds, user.id);
-  const [attention, settled, feed, pays, stats] = await Promise.all([
-    attentionFor(user.id, groupIds, live),
+  const liveP = liveBetsAcross(groupIds, user.id);
+  const [live, attention, settled, feed, [pays, payers], stats] = await Promise.all([
+    liveP,
+    attentionFor(user.id, groupIds, liveP),
     recentSettledAcross(groupIds, user.id, 6),
     recentActivity(groupIds, 14),
-    pendingPaymentsFor(user.id),
+    pendingPaymentsFor(user.id).then(async (p) => [p, await usersById(p.map((x) => x.fromId))] as const),
     profileStats(user.id, groupIds),
   ]);
-  const payers = await usersById(pays.map((p) => p.fromId));
   const openToJoin = live.filter((b) => b.phase === "open" && !b.mine && b.judge?.id !== user.id);
   const mine = live.filter((b) => b.mine);
   const s = stats.stats;

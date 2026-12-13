@@ -1,12 +1,12 @@
 import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "../db";
-import { betOptions, bets, groupMembers, groups, positions, reviews, settlements, type Bet } from "../db/schema";
+import { betOptions, bets, groupMembers, groups, positions, reviews, settlements, users, type Bet } from "../db/schema";
 import { categoryBreakdown, rankBy, statsFor, type ForecasterStats, type Graded } from "../engine/scoring";
 import { onProbation, ratingOutlook, scoreBet, type RatingInput, type ScoredPick } from "../engine/rating";
 import { judgeOf } from "../engine/rules";
 import { CLAUDE_ID } from "../engine/rules";
-import { usersById, type MiniUser } from "./common";
+import { miniUserCols, usersById, type MiniUser } from "./common";
 
 export type StatsFilter = { category?: string | null; sinceMs?: number | null };
 
@@ -149,7 +149,11 @@ export async function betOutlook(betId: string) {
   const [bp, joins, members] = await Promise.all([
     db.select({ userId: positions.userId, createdAt: positions.createdAt }).from(positions).where(eq(positions.betId, betId)),
     membershipDates([b.groupId]),
-    db.select({ userId: groupMembers.userId }).from(groupMembers).where(eq(groupMembers.groupId, b.groupId)),
+    db
+      .select({ userId: groupMembers.userId, ...miniUserCols })
+      .from(groupMembers)
+      .innerJoin(users, eq(users.id, groupMembers.userId))
+      .where(eq(groupMembers.groupId, b.groupId)),
   ]);
   const g = joins.get(b.groupId);
   const outlook = ratingOutlook({
@@ -164,7 +168,7 @@ export async function betOutlook(betId: string) {
   });
   const betting = new Set(bp.map((p) => p.userId));
   const neutralIds = members.map((m) => m.userId).filter((id) => !betting.has(id) && id !== b.subjectId && id !== CLAUDE_ID);
-  const people = await usersById(neutralIds);
+  const people = new Map<string, MiniUser>(members.map((m) => [m.id, { id: m.id, name: m.name, image: m.image, isBot: m.isBot }]));
   return { ...outlook, neutralPeople: neutralIds.map((id) => people.get(id)).filter((u): u is MiniUser => Boolean(u)) };
 }
 
@@ -181,9 +185,8 @@ export type JudgeRow = {
 };
 
 export async function leaderboard(groupIds: string[], memberIds: string[], filter: StatsFilter = {}) {
-  const bundle = await settledBundle(groupIds, filter);
   const everyone = [...new Set([...memberIds, CLAUDE_ID])];
-  const people = await usersById(everyone);
+  const [bundle, people] = await Promise.all([settledBundle(groupIds, filter), usersById(everyone)]);
   const graded = bundle.graded;
   const claudePlayed = graded.some((g) => g.userId === CLAUDE_ID);
   const rows: LeaderRow[] = everyone
@@ -211,7 +214,14 @@ export async function leaderboard(groupIds: string[], memberIds: string[], filte
     if (b.proposedAt) j.delays.push(Math.max(0, b.proposedAt.getTime() - b.resolvesAt.getTime()) / 3_600_000);
     judgeMap.set(b.proposedById, j);
   }
-  const judgePeople = await usersById([...judgeMap.keys()]);
+  // Judges' names and the P&L rows both only need the bundle: fetch them together.
+  const settledIds = bundle.bets.filter((b) => b.stakeMode === "money").map((b) => b.id);
+  const [judgePeople, setts] = await Promise.all([
+    usersById([...judgeMap.keys()]),
+    settledIds.length
+      ? db.select().from(settlements).where(inArray(settlements.betId, settledIds)).orderBy(asc(settlements.createdAt))
+      : [],
+  ]);
   const judges: JudgeRow[] = [...judgeMap]
     .filter(([id]) => judgePeople.has(id))
     .map(([id, j]) => {
@@ -227,10 +237,6 @@ export async function leaderboard(groupIds: string[], memberIds: string[], filte
     .sort((a, b) => a.overturned / a.calls - b.overturned / b.calls || b.calls - a.calls);
 
   // Cumulative P&L over time, money bets only.
-  const settledIds = bundle.bets.filter((b) => b.stakeMode === "money").map((b) => b.id);
-  const setts = settledIds.length
-    ? await db.select().from(settlements).where(inArray(settlements.betId, settledIds)).orderBy(asc(settlements.createdAt))
-    : [];
   const series = new Map<string, { t: number; v: number }[]>();
   const running = new Map<string, number>();
   for (const s of setts) {
@@ -295,13 +301,12 @@ export async function profileStats(targetId: string, groupIds: string[]) {
   const stats = statsFor(targetId, bundle.graded);
   const categories = categoryBreakdown(targetId, bundle.graded);
   const h2h = headToHead(targetId, bundle.graded);
-  const people = await usersById([...h2h.keys()]);
+  const [people, record] = await Promise.all([usersById([...h2h.keys()]), recordRows(targetId, bundle)]);
   const challenges = bundle.challenge.filter((c) => c.userId === targetId);
   const vsClaude = versusClaude(bundle.graded).get(targetId) ?? null;
   const money = bundle.graded.filter((g) => g.userId === targetId && g.money).sort((a, b) => a.settledAt - b.settledAt);
   let run = 0;
   const pnl = money.map((g) => ({ t: g.settledAt, v: (run += g.netCents) }));
-  const record = await recordRows(targetId, bundle);
   return {
     record,
     stats,

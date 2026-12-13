@@ -10,8 +10,8 @@ import { viewerTimeZone } from "@/lib/tz";
 
 export default async function GroupLayout({ children, params }: { children: React.ReactNode; params: Promise<{ groupId: string }> }) {
   const { groupId } = await params;
-  const { group, user } = await requireMember(groupId);
-  const members = await groupMemberList(groupId);
+  // Fetched alongside the access check; nothing renders unless that passes.
+  const [{ group, user }, members] = await Promise.all([requireMember(groupId), groupMemberList(groupId)]);
   const est = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: await viewerTimeZone() }).format(group.createdAt);
   return (
     <div>

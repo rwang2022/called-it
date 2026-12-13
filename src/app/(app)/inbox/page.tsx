@@ -31,13 +31,13 @@ export default async function InboxPage() {
   const user = await requireUser();
   const groupIds = await myGroupIds(user.id);
   await housekeeping(groupIds);
-  const live = await liveBetsAcross(groupIds, user.id);
-  const [items, pays, recent] = await Promise.all([
-    attentionFor(user.id, groupIds, live),
-    pendingPaymentsFor(user.id),
+  const liveP = liveBetsAcross(groupIds, user.id);
+  const [live, items, [pays, payers], recent] = await Promise.all([
+    liveP,
+    attentionFor(user.id, groupIds, liveP),
+    pendingPaymentsFor(user.id).then(async (p) => [p, await usersById(p.map((x) => x.fromId))] as const),
     myRecentActivity(user.id, groupIds),
   ]);
-  const payers = await usersById(pays.map((p) => p.fromId));
   const now = requestNow();
   // Newest first: the ones most likely to be news.
   const toJoin = live.filter((b) => joinable(b, user.id)).sort((a, b) => b.createdAt - a.createdAt);

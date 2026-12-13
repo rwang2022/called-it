@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { groupMembers, groups } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth/current";
 import { attentionFor } from "@/lib/data/bets";
+import { groupsOfUser } from "@/lib/data/common";
 import { pendingPaymentsFor } from "@/lib/data/ledger";
 import { BottomNav, MobileHeader, Sidebar } from "@/components/shell/nav";
 import { PushSync } from "@/components/push/push-sync";
@@ -11,14 +12,15 @@ import { pushConfigured } from "@/lib/notify";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const myGroups = await db
-    .select({ id: groups.id, name: groups.name, hue: groups.hue })
-    .from(groupMembers)
-    .innerJoin(groups, eq(groups.id, groupMembers.groupId))
-    .where(eq(groupMembers.userId, user.id))
-    .orderBy(groupMembers.joinedAt);
-  const [attention, pendingPays] = await Promise.all([
-    attentionFor(user.id, myGroups.map((g) => g.id)),
+  // One round trip after sign-in: the badge count scopes by membership in SQL instead of waiting for the group list.
+  const [myGroups, attention, pendingPays] = await Promise.all([
+    db
+      .select({ id: groups.id, name: groups.name, hue: groups.hue })
+      .from(groupMembers)
+      .innerJoin(groups, eq(groups.id, groupMembers.groupId))
+      .where(eq(groupMembers.userId, user.id))
+      .orderBy(groupMembers.joinedAt),
+    attentionFor(user.id, groupsOfUser(user.id)),
     pendingPaymentsFor(user.id),
   ]);
   const inbox = attention.length + pendingPays.length;

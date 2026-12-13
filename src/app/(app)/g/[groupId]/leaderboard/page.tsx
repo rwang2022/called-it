@@ -37,13 +37,14 @@ type Props = { params: Promise<{ groupId: string }>; searchParams: Promise<{ by?
 export default async function LeaderboardPage({ params, searchParams }: Props) {
   const { groupId } = await params;
   const sp = await searchParams;
-  const { user } = await requireMember(groupId);
+  const membersP = groupMemberList(groupId);
+  const [{ user }] = await Promise.all([requireMember(groupId), membersP]);
   const by = (METRICS.find((m) => m.id === sp.by)?.id ?? "skill") as (typeof METRICS)[number]["id"];
   const range = RANGES.find((r) => r.id === sp.range) ?? RANGES[0];
   const cat = CATEGORIES.find((c) => c.id === sp.cat)?.id ?? null;
   const sinceMs = range.ms === null ? null : range.ms === "year" ? new Date(new Date().getFullYear(), 0, 1).getTime() : requestNow() - range.ms;
 
-  const members = await groupMemberList(groupId);
+  const members = await membersP;
   const lb = await leaderboard([groupId], members.map((m) => m.id), { category: cat, sinceMs });
   const ranked = by === "profit" ? lb.byProfit : by === "winrate" ? lb.byWinRate : lb.bySkill;
   const visible = ranked.filter((r) => r.n > 0 || r.followThrough.n > 0 || (by === "profit" && r.stakedCents > 0));

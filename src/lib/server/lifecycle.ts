@@ -135,7 +135,25 @@ export async function sweepDue(groupIds?: string[]) {
 
 async function sweepDueInner(groupIds?: string[]) {
   const now = new Date();
-  const due = await db
+  // Bets to advance are proposed/disputed; empty ones are open: disjoint, so find both at once.
+  const [due, empty] = await Promise.all([findDue(groupIds, now), findEmpty(groupIds, now).catch((e) => (console.error("calling off empty bets failed", e), []))]);
+  for (const b of due) {
+    try {
+      await advanceBet(b.id, now.getTime());
+    } catch (e) {
+      console.error("sweep failed for bet", b.id, e);
+    }
+  }
+  try {
+    await callOffEmptyBets(empty, now);
+  } catch (e) {
+    console.error("calling off empty bets failed", e);
+  }
+  sweepTimedNotices(groupIds);
+}
+
+function findDue(groupIds: string[] | undefined, now: Date) {
+  return db
     .select({ id: bets.id })
     .from(bets)
     .where(
@@ -148,19 +166,6 @@ async function sweepDueInner(groupIds?: string[]) {
       ),
     )
     .limit(50);
-  for (const b of due) {
-    try {
-      await advanceBet(b.id, now.getTime());
-    } catch (e) {
-      console.error("sweep failed for bet", b.id, e);
-    }
-  }
-  try {
-    await callOffEmptyBets(groupIds, now);
-  } catch (e) {
-    console.error("calling off empty bets failed", e);
-  }
-  sweepTimedNotices(groupIds);
 }
 
 /** Distinct forecasters on a bet (Claude included), for use inside a query on `bets`. */
@@ -171,8 +176,8 @@ export const forecasterCount = sql<number>`(select count(distinct ${positions.us
  * included): nothing can be won or scored, so the bet is called off instead of
  * waiting on a call. The creator hears about it if it just happened.
  */
-async function callOffEmptyBets(groupIds: string[] | undefined, now: Date) {
-  const empty = await db
+function findEmpty(groupIds: string[] | undefined, now: Date) {
+  return db
     .select({ id: bets.id, groupId: bets.groupId, closesAt: bets.closesAt })
     .from(bets)
     .where(
@@ -184,6 +189,9 @@ async function callOffEmptyBets(groupIds: string[] | undefined, now: Date) {
       ),
     )
     .limit(50);
+}
+
+async function callOffEmptyBets(empty: Awaited<ReturnType<typeof findEmpty>>, now: Date) {
   for (const b of empty) {
     const done = await db
       .update(bets)
