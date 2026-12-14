@@ -25,13 +25,14 @@ import {
 export type { BetBrief } from "./brief";
 
 /**
- * Sonnet keeps the API bill low while still researching well. CLAUDE_MODEL sets
- * both jobs; CLAUDE_PREDICT_MODEL / CLAUDE_RESOLVE_MODEL override one each (for
- * example "claude-haiku-5-5" for resolving, which is a lookup, not a forecast).
+ * Picks use Sonnet: forecasting quality is what gets scored. Resolving is a
+ * lookup that players can dispute, so it runs on Haiku at a fraction of the
+ * price. CLAUDE_PREDICT_MODEL / CLAUDE_RESOLVE_MODEL override each job
+ * (CLAUDE_MODEL still sets the pick model).
  */
 export const CLAUDE_MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
 const PREDICT_MODEL = process.env.CLAUDE_PREDICT_MODEL || CLAUDE_MODEL;
-const RESOLVE_MODEL = process.env.CLAUDE_RESOLVE_MODEL || CLAUDE_MODEL;
+const RESOLVE_MODEL = process.env.CLAUDE_RESOLVE_MODEL || "claude-haiku-5-5";
 
 /** Dev-only stand-in so the full Claude flow can be exercised without an API key. */
 const mockMode = () => process.env.NODE_ENV === "development" && process.env.CLAUDE_MOCK === "1";
