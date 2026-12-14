@@ -21,10 +21,10 @@ export async function generateMetadata({ params }: { params: Promise<{ groupId: 
 }
 
 const METRICS = [
-  { id: "skill", label: "Forecasting", blurb: "Edge: how much better your calls were than everyone else's on the same bets, counting how sure you were. Calling a sure thing earns nothing; knowing something the room didn't does." },
+  { id: "skill", label: "Sharpest", blurb: "Points for calling it better than everyone else on the same bets. Being sure and right scores big; sure and wrong costs big. Calling the obvious earns nothing." },
   { id: "profit", label: "Profit", blurb: "Net winnings across money bets. Claude plays for free, so it isn't ranked here." },
-  { id: "winrate", label: "Win rate", blurb: "Share of rated calls that came true, ignoring confidence and stakes." },
-  { id: "judges", label: "Judges", blurb: "Who makes clean, timely calls. Overturned = a dispute vote voided their call." },
+  { id: "winrate", label: "Win rate", blurb: "How often their picks came true, however sure they were and whatever they staked." },
+  { id: "judges", label: "Judges", blurb: "Fair, on-time calls. Overturned means the group voted the call down." },
 ] as const;
 const RANGES = [
   { id: "all", label: "All time", ms: null },
@@ -74,7 +74,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
             <Link
               key={m.id}
               href={href({ by: m.id })}
-              className={`rounded-xl px-3 py-1.5 text-sm font-medium transition-colors ${by === m.id ? "bg-fg text-ink-950" : "text-muted hover:text-fg"}`}
+              className={`tap rounded-xl px-3 py-1.5 text-sm pointer-coarse:py-2.5 font-medium transition-colors ${by === m.id ? "bg-fg text-ink-950" : "text-muted hover:text-fg"}`}
             >
               {m.label}
             </Link>
@@ -85,7 +85,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
             <Link
               key={r.id}
               href={href({ range: r.id })}
-              className={`rounded-xl px-3 py-1.5 text-sm font-medium transition-colors ${range.id === r.id ? "bg-edge/15 text-fg" : "text-muted hover:text-fg"}`}
+              className={`tap rounded-xl px-3 py-1.5 text-sm pointer-coarse:py-2.5 font-medium transition-colors ${range.id === r.id ? "bg-edge/15 text-fg" : "text-muted hover:text-fg"}`}
             >
               {r.label}
             </Link>
@@ -93,14 +93,14 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
         </div>
       </div>
       <div className="scrollbar-none -mx-4 mb-6 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-        <Link href={href({ cat: null })} className={`chip h-8 shrink-0 px-3 ${!cat ? "bg-edge/15 text-fg" : "hover:text-fg"}`}>
+        <Link href={href({ cat: null })} className={`chip h-8 pointer-coarse:h-10 shrink-0 px-3 ${!cat ? "bg-edge/15 text-fg" : "hover:text-fg"}`}>
           All categories
         </Link>
         {CATEGORIES.map((c) => (
           <Link
             key={c.id}
             href={href({ cat: c.id })}
-            className={`chip h-8 shrink-0 px-3 ${cat === c.id ? "text-fg" : "hover:text-fg"}`}
+            className={`chip h-8 pointer-coarse:h-10 shrink-0 px-3 ${cat === c.id ? "text-fg" : "hover:text-fg"}`}
             style={cat === c.id ? { background: `oklch(0.78 0.13 ${c.hue} / .16)`, borderColor: `oklch(0.78 0.13 ${c.hue} / .5)` } : undefined}
           >
             <CategoryIcon id={c.id} className="size-3.5" /> {c.label}
@@ -121,7 +121,16 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
       {by === "judges" ? (
         <JudgesBoard rows={lb.judges} />
       ) : visible.length === 0 ? (
-        <EmptyState title="No results yet">Settle a few bets{cat ? " in this category" : ""} and the rankings appear here.</EmptyState>
+        <EmptyState
+          title="No winners yet"
+          action={
+            <Link href={`/bets/new?group=${groupId}`} className="btn btn-primary">
+              Post a bet
+            </Link>
+          }
+        >
+          Rankings show up once a few bets{cat ? " in this category" : ""} are decided.
+        </EmptyState>
       ) : (
         <>
           <Podium rows={visible.slice(0, 3)} by={by} />
@@ -130,7 +139,7 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
               <span>#</span>
               <span>Player</span>
               <span className="text-right">Record</span>
-              <span className="text-right">Edge</span>
+              <span className="text-right">Score</span>
               <span className="text-right">Net</span>
               <span className="text-right">Trend</span>
             </div>
@@ -153,12 +162,12 @@ export default async function LeaderboardPage({ params, searchParams }: Props) {
                           {r.streak >= 3 && <Flame className="size-4 text-gold" aria-label={`${r.streak}-win streak`} />}
                         </span>
                         <span className="block text-xs text-muted">
-                          {r.provisional ? `Provisional · ${r.n}/${MIN_GRADED} rated calls` : `${r.n} rated calls`}
+                          {r.provisional ? `Just started · ${r.n}/${MIN_GRADED} calls` : `${r.n} calls`}
                           {r.followThrough.n > 0 && ` · ${r.followThrough.passed}/${r.followThrough.n} challenges`}
                         </span>
                         {r.edgeSource && r.edge !== null && r.edge > 0 && (
-                          <span className="block text-xs text-gold" title="Most of this edge was won from a single person. Worth a look if that account is new or never seems to try.">
-                            {Math.round(r.edgeSource.share * 100)}% of this edge came from {nameOf.get(r.edgeSource.userId) ?? "one person"}
+                          <span className="block text-xs text-gold" title="Most of these points came from beating one person. Worth a look if that account is new or never seems to try.">
+                            {Math.round(r.edgeSource.share * 100)}% of these points came from {nameOf.get(r.edgeSource.userId) ?? "one person"}
                           </span>
                         )}
                       </span>
@@ -259,7 +268,7 @@ function BeatTheBot({ rec, members }: { rec: Map<string, { wins: number; losses:
 }
 
 function JudgesBoard({ rows }: { rows: { user: { id: string; name: string; image: string | null; isBot: boolean }; calls: number; disputed: number; overturned: number; medianDelayHours: number | null }[] }) {
-  if (rows.length === 0) return <EmptyState icon={<Gavel className="size-6" />} title="No calls yet">Once judges start calling bets, their track record shows up here.</EmptyState>;
+  if (rows.length === 0) return <EmptyState icon={<Gavel className="size-6" />} title="Nobody has judged yet">When judges call bets, their record shows up here.</EmptyState>;
   return (
     <div className="surface overflow-hidden">
       <ol className="divide-y divide-edge/[0.05]">

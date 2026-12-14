@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Inbox as InboxIcon } from "lucide-react";
 import { requireUser } from "@/lib/auth/current";
 import { myGroupIds, usersById } from "@/lib/data/common";
@@ -45,7 +46,15 @@ export default async function InboxPage() {
     <div className="mx-auto max-w-2xl">
       <PageTitle title="Inbox">What&apos;s waiting on you, bets you haven&apos;t joined yet, and what happened lately.</PageTitle>
       {items.length + pays.length === 0 ? (
-        <EmptyState icon={<InboxIcon className="size-6" />} title="All caught up">
+        <EmptyState
+          icon={<InboxIcon className="size-6" />}
+          title="All caught up"
+          action={
+            <Link href="/bets/new" className="btn btn-primary">
+              Post a bet
+            </Link>
+          }
+        >
           Nothing needs you right now.{toJoin.length === 0 && " Go stir something up."}
         </EmptyState>
       ) : (

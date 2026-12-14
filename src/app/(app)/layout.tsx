@@ -9,6 +9,7 @@ import { BottomNav, MobileHeader, Sidebar } from "@/components/shell/nav";
 import { PushSync } from "@/components/push/push-sync";
 import { PresenceHeartbeat } from "@/components/presence/presence";
 import { RefreshOnArrive } from "@/components/shell/refresh-on-arrive";
+import { TouchActive } from "@/components/shell/touch-active";
 import { pushConfigured } from "@/lib/notify";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -39,6 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <PushSync enabled={pushConfigured()} />
       <PresenceHeartbeat />
       <RefreshOnArrive />
+      <TouchActive />
     </div>
   );
 }

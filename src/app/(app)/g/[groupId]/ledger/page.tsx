@@ -33,7 +33,7 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
             <h2 id="confirm-title" className="flex items-center gap-2 font-semibold">
               <HandCoins className="size-5 text-gold" /> Did you get paid?
             </h2>
-            <p className="hint mt-1">Confirm so it counts on the books.</p>
+            <p className="hint mt-1">Tap Got it so it comes off the tab.</p>
             <ul className="mt-3 divide-y divide-edge/10">
               {forMe.map((p) => (
                 <li key={p.id} className="flex flex-col gap-2.5 py-3 last:pb-0 sm:flex-row sm:items-center sm:gap-3">
@@ -60,10 +60,10 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
           <p className="relative mt-1 text-sm text-muted">{mine > 0 ? "The group owes you." : mine < 0 ? "You owe the group." : "Nobody owes you, and you owe nobody."}</p>
         </section>
 
-        <SectionHeader title="Fewest payments to settle up" />
+        <SectionHeader title="Who pays who" />
         {ledger.transfers.length === 0 ? (
           <div className="surface flex items-center gap-3 p-5 text-sm text-muted">
-            <PartyPopper className="size-5 text-iris" /> Everyone is square. Go make some bets.
+            <PartyPopper className="size-5 text-iris" /> Nobody owes anybody. Go make some bets.
           </div>
         ) : (
           <ul className="surface divide-y divide-edge/10 overflow-hidden">

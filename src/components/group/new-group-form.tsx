@@ -30,7 +30,7 @@ export function NewGroupForm() {
       </div>
       <div className="flex flex-wrap gap-1.5">
         {SUGGESTIONS.map((s) => (
-          <button key={s} type="button" className="chip h-8 px-3 hover:text-fg" onClick={() => setName(s)}>
+          <button key={s} type="button" className="chip h-8 pointer-coarse:h-10 px-3 hover:text-fg" onClick={() => setName(s)}>
             {s}
           </button>
         ))}

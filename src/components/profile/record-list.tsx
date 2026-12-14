@@ -39,7 +39,7 @@ export function RecordList({ rows, who, tz }: { rows: RecordRow[]; who: string; 
             role="tab"
             aria-selected={filter === id}
             onClick={() => setFilter(id)}
-            className={`chip h-8 px-3 text-[0.82rem] transition-colors ${filter === id ? "bg-edge/15 text-fg" : "hover:text-fg"}`}
+            className={`chip h-8 pointer-coarse:h-10 px-3 text-[0.82rem] transition-colors ${filter === id ? "bg-edge/15 text-fg" : "hover:text-fg"}`}
           >
             {label} <span className="num text-faint">{n}</span>
           </button>
@@ -92,7 +92,7 @@ export function RecordList({ rows, who, tz }: { rows: RecordRow[]; who: string; 
         </button>
       )}
       {other.length > 0 && filter === "all" && (
-        <p className="hint mt-2">Unrated calls and challenges are listed but don&apos;t change the won–lost record.</p>
+        <p className="hint mt-2">Just-for-fun bets and challenges are listed but don&apos;t change the won–lost record.</p>
       )}
     </div>
   );

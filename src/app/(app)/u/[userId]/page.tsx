@@ -88,18 +88,18 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const calibrationRead =
     s.n < MIN_GRADED
       ? isMe
-        ? "Make a few more calls to see your calibration."
-        : "Not enough calls yet to judge calibration."
+        ? "Make a few more calls to see if your confidence holds up."
+        : "Not enough calls yet to tell."
       : (() => {
           const filled = s.calibration.filter((b) => b.n > 0);
           const over = filled.reduce((a, b) => a + (b.predicted - b.actual) * b.n, 0) / Math.max(1, s.n);
           const who = isMe ? "you" : isBot ? "Claude" : firstName(target.name);
           // A handful of calls can't tell confidence from luck; say so instead of handing out a verdict.
           if (s.n < 10) return `Early days: ${s.n} calls so far. The read gets real around 10.`;
-          if (Math.abs(over) < 0.06) return `Well calibrated: when ${who} ${isMe ? "say" : "says"} 70%, it happens about 70% of the time.`;
+          if (Math.abs(over) < 0.06) return `Honest confidence: when ${who} ${isMe ? "say" : "says"} 70%, it happens about 70% of the time.`;
           return over > 0
-            ? `Overconfident by ~${Math.round(over * 100)} points. ${isMe ? "Your sure things aren't as sure as you think." : "Their sure things come true less often than they say."}`
-            : `Underconfident by ~${Math.round(-over * 100)} points. ${isMe ? "Trust your gut more." : "They're right more often than they claim."}`;
+            ? `Too sure, by about ${Math.round(over * 100)} points. ${isMe ? "Your sure things aren't as sure as you think." : "Their sure things come true less often than they say."}`
+            : `Not sure enough, by about ${Math.round(-over * 100)} points. ${isMe ? "Trust your gut more." : "They're right more often than they claim."}`;
         })();
 
   return (
@@ -113,7 +113,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         )}
         <Avatar user={target} size="2xl" className="ring-4 ring-ink-900" />
         <div>
-          <p className="voice mb-1 text-[1.5rem] text-muted">{isBot ? "AI forecaster" : isMe ? "Your record" : "Forecaster"}</p>
+          <p className="voice mb-1 text-[1.5rem] text-muted">{isBot ? "AI player" : isMe ? "Your record" : "Player"}</p>
           <h1 className="display text-[3.1rem] leading-[0.95] sm:text-[3.9rem]">
             {isBot ? "Claude" : target.name}
             <span className="text-gold">.</span>
@@ -121,7 +121,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           <p className="mt-2 text-sm text-muted">
             {isBot
               ? "Researches public events and locks in sealed picks. Plays for bragging rights only."
-              : `${s.n} rated ${s.n === 1 ? "call" : "calls"}${s.provisional ? " · provisional" : ""}${s.unrated ? ` · ${s.unrated} unrated` : ""}`}
+              : `${s.n} ${s.n === 1 ? "call counts" : "calls count"}${s.provisional ? " · just started" : ""}${s.unrated ? ` · ${s.unrated} just for fun` : ""}`}
           </p>
         </div>
       </header>
@@ -129,9 +129,9 @@ export default async function ProfilePage({ params, searchParams }: Props) {
       <Scorecard
         items={[
           {
-            label: "Edge",
+            label: "Score",
             value: edgePoints(s.edge),
-            sub: s.edge === null ? "no rated calls yet" : "vs the room",
+            sub: s.edge === null ? "no calls count yet" : "vs friends on the same bets",
             icon: <Target className="size-3.5" />,
           },
           {
@@ -168,12 +168,23 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
       {s.n === 0 && p.followThrough.n === 0 ? (
         <div className="mt-8">
-          <EmptyState title="No settled bets yet">{isMe ? "Once your bets settle, your forecasting profile fills in here." : "Nothing settled in the groups you share."}</EmptyState>
+          <EmptyState
+            title="No results yet"
+            action={
+              isMe ? (
+                <Link href="/bets/new" className="btn btn-primary">
+                  Post a bet
+                </Link>
+              ) : undefined
+            }
+          >
+            {isMe ? "Your wins, losses and score show up once your first bet is decided." : "No bets decided yet in the groups you share."}
+          </EmptyState>
         </div>
       ) : (
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <section className="surface p-5 sm:p-6">
-            <h2 className="mb-1 text-lg font-semibold">Calibration</h2>
+            <h2 className="mb-1 text-lg font-semibold">How sure vs how right</h2>
             <p className="mb-4 text-sm text-muted">{calibrationRead}</p>
             <CalibrationChart buckets={s.calibration} />
             <p className="hint mt-3">Each dot groups calls by stated confidence. Above the line: underconfident. Below: overconfident.</p>

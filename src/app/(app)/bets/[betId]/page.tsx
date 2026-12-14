@@ -147,21 +147,24 @@ export default async function BetPage({ params, searchParams }: Props) {
       </div>
 
       {isNew && (
-        <div className="surface mb-6 flex animate-rise items-center gap-3 !border-iris/40 !bg-iris/[0.07] p-4 text-sm">
-          <Sparkles className="size-5 shrink-0 text-iris" />
-          <p className="min-w-0 flex-1">
-            {soloGroup ? (
-              <>
-                Bet posted. Nobody else is in <b>{bet.group.name}</b> yet: send the invite so friends can join and take the other side.
-              </>
-            ) : (
-              <>
-                Bet posted. Share the link in your group chat — only members of <b>{bet.group.name}</b> can see it.
-              </>
-            )}
-            {bet.isPublic && claudeEnabled() && " Claude is researching its sealed pick now."}
-          </p>
-          {soloGroup && <CopyInvite code={soloGroup} compact />}
+        <div className="surface mb-6 animate-rise space-y-3 !border-iris/40 !bg-iris/[0.07] p-4 text-sm">
+          <div className="flex items-center gap-3">
+            <Sparkles className="size-5 shrink-0 text-iris" />
+            <p className="min-w-0 flex-1">
+              {soloGroup ? (
+                <>
+                  It&apos;s live. Nobody else is in <b>{bet.group.name}</b> yet: send the invite so friends can take the other side.
+                </>
+              ) : (
+                <>
+                  It&apos;s live. Drop it in the group chat; only <b>{bet.group.name}</b> can open it.
+                </>
+              )}
+              {bet.isPublic && claudeEnabled() && " Claude is making its pick now."}
+            </p>
+            {soloGroup && <CopyInvite code={soloGroup} compact />}
+          </div>
+          {!soloGroup && <ShareButton title={bet.title} big />}
         </div>
       )}
 
@@ -173,16 +176,16 @@ export default async function BetPage({ params, searchParams }: Props) {
           <CategoryPicker betId={bet.id} category={bet.category} />
           {rating &&
             (rating.status === "rated" ? (
-              <span className="chip border-yes/30 bg-yes/10 text-yes" title="This bet counts toward everyone's forecasting scores.">
-                <BadgeCheck className="size-3.5" /> Rated
+              <span className="chip border-yes/30 bg-yes/10 text-yes" title="Picks on this bet count toward everyone's score.">
+                <BadgeCheck className="size-3.5" /> Counts for score
               </span>
             ) : rating.status === "partial" ? (
               <span className="chip text-soft" title={rating.reason}>
-                <BadgeCheck className="size-3.5" /> Partly rated
+                <BadgeCheck className="size-3.5" /> Partly counts
               </span>
             ) : (
-              <span className="chip text-muted" title={`${rating.reason} Money still settled as normal.`}>
-                <CircleSlash className="size-3.5" /> Unrated
+              <span className="chip text-muted" title={`${rating.reason} Money still pays out as normal.`}>
+                <CircleSlash className="size-3.5" /> Just for fun
               </span>
             ))}
         </div>
@@ -197,7 +200,7 @@ export default async function BetPage({ params, searchParams }: Props) {
         >
           <p className="eyebrow" style={{ color: `oklch(var(--hue-text) ${bet.group.hue})` }}>
             {bet.kind === "challenge" ? "A challenge" : bet.kind === "multi" ? "Multiple choice" : "Yes or no"}
-            {bet.isPublic && " · Public event"}
+            {bet.isPublic && " · Real-world event"}
           </p>
           <h1 className="display mt-2.5 text-[2.6rem] leading-[0.96] sm:text-[3.7rem]">{smartQuotes(bet.title)}</h1>
           {bet.description && <p className="mt-4 max-w-3xl whitespace-pre-line text-[1.02rem] leading-relaxed text-soft">{bet.description}</p>}
@@ -224,8 +227,8 @@ export default async function BetPage({ params, searchParams }: Props) {
           <p className="mt-4 flex max-w-3xl items-start gap-2 text-sm text-muted">
             <CircleSlash className="mt-0.5 size-4 shrink-0" />
             <span>
-              {rating.status === "partial" ? "Partly counts toward forecasting scores: " : "Doesn’t count toward forecasting scores: "}
-              {rating.reason.charAt(0).toLowerCase() + rating.reason.slice(1)} Money settled as normal.
+              {rating.status === "partial" ? "Some picks don’t count toward scores: " : "Doesn’t count toward scores: "}
+              {rating.reason.charAt(0).toLowerCase() + rating.reason.slice(1)} Money still pays out as normal.
             </span>
           </p>
         )}

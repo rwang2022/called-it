@@ -81,9 +81,9 @@ export function SidePicker({
             disabled={blocked || disabled}
             onClick={() => onChange(o.key)}
             title={blocked ? "You can't bet against yourself" : undefined}
-            className={`flex w-full min-w-0 items-center gap-3 rounded-2xl border-2 px-4 py-2.5 text-left font-semibold transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-30 ${
+            className={`tap flex w-full min-w-0 items-center gap-3 rounded-2xl border-2 px-4 py-2.5 text-left font-semibold hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-30 ${
               kind === "binary" ? "min-h-16 text-lg" : "min-h-[52px]"
-            }`}
+            } ${on ? "pop" : ""}`}
             style={{
               borderColor: on ? c : `color-mix(in oklab, ${c} ${nothingPicked ? 45 : 22}%, transparent)`,
               background: `color-mix(in oklab, ${c} ${on ? 18 : 6}%, transparent)`,

@@ -62,7 +62,7 @@ export function SubjectSide({
               { success: o.key === null ? `${name} can pick either side (unscored)` : `${name} ${verb} ${o.label}` },
             );
           }}
-          className={`chip h-8 px-3 text-[0.8rem] transition-colors ${side === o.key ? "border-iris/60 bg-iris/10 text-fg" : "hover:text-fg"}`}
+          className={`chip h-8 pointer-coarse:h-10 px-3 text-[0.8rem] transition-colors ${side === o.key ? "border-iris/60 bg-iris/10 text-fg" : "hover:text-fg"}`}
         >
           {o.label}
         </button>

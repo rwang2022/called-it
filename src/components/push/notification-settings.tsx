@@ -29,6 +29,9 @@ export function NotificationSettings({ publicKey, commentsOn: initialComments }:
   const [status, setStatus] = useState<Status>("checking");
   const [devices, setDevices] = useState(0);
   const [busy, setBusy] = useState(false);
+  // Where the device switch is headed while the browser and server catch up: it
+  // moves on the tap, and slides back if permission or the server says no.
+  const [heading, setHeading] = useState<boolean | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -47,6 +50,7 @@ export function NotificationSettings({ publicKey, commentsOn: initialComments }:
   async function turnOn() {
     if (!publicKey) return;
     setBusy(true);
+    setHeading(true);
     try {
       // Ask first, straight from the tap: iOS only allows the prompt from a user gesture.
       const permission = await Notification.requestPermission();
@@ -75,11 +79,13 @@ export function NotificationSettings({ publicKey, commentsOn: initialComments }:
       toast.error("This browser wouldn't turn notifications on. Check its site settings.");
     } finally {
       setBusy(false);
+      setHeading(null);
     }
   }
 
   async function turnOff() {
     setBusy(true);
+    setHeading(false);
     try {
       const reg = await navigator.serviceWorker.getRegistration();
       const sub = await reg?.pushManager.getSubscription();
@@ -94,8 +100,11 @@ export function NotificationSettings({ publicKey, commentsOn: initialComments }:
       setStatus("off");
       setDevices((d) => Math.max(0, d - 1));
       toast.success("Notifications off for this device");
+    } catch {
+      toast.error("Network hiccup — please try again.");
     } finally {
       setBusy(false);
+      setHeading(null);
     }
   }
 
@@ -148,7 +157,7 @@ export function NotificationSettings({ publicKey, commentsOn: initialComments }:
             </h2>
             {switchable && (
               <Switch
-                checked={status === "on"}
+                checked={heading ?? status === "on"}
                 disabled={busy}
                 onChange={(on) => (on ? turnOn() : turnOff())}
                 label="Push notifications on this device"
@@ -232,14 +241,15 @@ function Switch({ checked, disabled, onChange, label }: { checked: boolean; disa
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors disabled:cursor-wait disabled:opacity-60 ${
+      // Busy: ignore taps but don't dim. The switch already shows where it's going.
+      aria-disabled={disabled}
+      onClick={() => !disabled && onChange(!checked)}
+      className={`tap group relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-150 after:absolute after:-inset-2.5 after:content-[''] ${
         checked ? "border-transparent bg-iris" : "border-edge/10 bg-edge/[0.08]"
       }`}
     >
       <span
-        className={`inline-block size-5 rounded-full bg-white shadow-md shadow-black/40 transition-transform duration-200 ${checked ? "translate-x-[23px]" : "translate-x-[3px]"}`}
+        className={`inline-block h-5 w-5 rounded-full bg-white shadow-md shadow-black/40 transition-[transform,width] duration-200 ease-[cubic-bezier(0.3,1.5,0.5,1)] group-active:w-6 ${checked ? "translate-x-[23px] group-active:translate-x-[19px]" : "translate-x-[3px]"}`}
       />
     </button>
   );

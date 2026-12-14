@@ -1,10 +1,24 @@
 "use client";
 
-import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { useOptimistic, useState } from "react";
+import { Check, Clock, X } from "lucide-react";
 import { cancelPayment, recordPayment, respondToPayment } from "@/lib/actions/payments";
 import { money, parseDollars } from "@/lib/format";
 import { useAction } from "../ui/use-action";
+import { useShake } from "../ui/use-shake";
+
+/** What a ledger button turns into the moment it's tapped. */
+function Done({ tone, children }: { tone: "yes" | "muted"; children: React.ReactNode }) {
+  return (
+    <span
+      role="status"
+      className={`slam inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold ${tone === "yes" ? "bg-yes/12 text-yes" : "bg-edge/[0.06] text-muted"}`}
+    >
+      {tone === "yes" ? <Check className="size-4" strokeWidth={3} /> : <Clock className="size-4" />}
+      {children}
+    </span>
+  );
+}
 
 /** One-tap settle for a suggested transfer. The payer marks paid; the receiver records receipt. */
 export function SettleButton({
@@ -19,13 +33,18 @@ export function SettleButton({
   direction: "paid" | "received";
 }) {
   const [pending, exec] = useAction();
+  const shake = useShake();
+  const [done, setDone] = useOptimistic(false);
+  if (done) return <Done tone={direction === "paid" ? "muted" : "yes"}>{direction === "paid" ? "Sent · waiting on them" : "Squared up"}</Done>;
   return (
     <button
-      className={`btn btn-sm ${direction === "paid" ? "btn-primary" : "btn-yes"}`}
+      className={`btn ${direction === "paid" ? "btn-primary" : "btn-yes"} ${shake.cls}`}
+      {...shake.bind}
       disabled={pending}
       onClick={() =>
         exec(() => recordPayment({ groupId, counterpartyId, direction, amountCents, note: null }), {
-          success: direction === "paid" ? "Marked as paid — waiting for them to confirm." : "Recorded. Books updated.",
+          optimistic: () => setDone(true),
+          onError: shake.shake,
         })
       }
     >
@@ -36,12 +55,16 @@ export function SettleButton({
 
 export function RespondButtons({ paymentId }: { paymentId: string }) {
   const [pending, exec] = useAction();
+  const shake = useShake();
+  const [answer, setAnswer] = useOptimistic<boolean | null>(null);
+  const respond = (got: boolean) => exec(() => respondToPayment(paymentId, got), { optimistic: () => setAnswer(got), onError: shake.shake });
+  if (answer !== null) return <Done tone={answer ? "yes" : "muted"}>{answer ? "Got it" : "Flagged as not received"}</Done>;
   return (
-    <div className="flex gap-1.5">
-      <button className="btn btn-yes btn-sm" disabled={pending} onClick={() => exec(() => respondToPayment(paymentId, true), { success: "Confirmed." })}>
+    <div {...shake.bind} className={`flex gap-1.5 ${shake.cls}`}>
+      <button className="btn btn-yes" disabled={pending} onClick={() => respond(true)}>
         <Check className="size-4" /> Got it
       </button>
-      <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => exec(() => respondToPayment(paymentId, false), { success: "Marked as not received." })}>
+      <button className="btn btn-ghost" disabled={pending} onClick={() => respond(false)}>
         <X className="size-4" /> Didn&apos;t get it
       </button>
     </div>
@@ -50,8 +73,16 @@ export function RespondButtons({ paymentId }: { paymentId: string }) {
 
 export function CancelPaymentButton({ paymentId }: { paymentId: string }) {
   const [pending, exec] = useAction();
+  const shake = useShake();
+  const [gone, setGone] = useOptimistic(false);
+  if (gone) return <Done tone="muted">Cancelled</Done>;
   return (
-    <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => exec(() => cancelPayment(paymentId), { success: "Cancelled." })}>
+    <button
+      className={`btn btn-ghost ${shake.cls}`}
+      {...shake.bind}
+      disabled={pending}
+      onClick={() => exec(() => cancelPayment(paymentId), { optimistic: () => setGone(true), onError: shake.shake })}
+    >
       Cancel
     </button>
   );

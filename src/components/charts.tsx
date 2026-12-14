@@ -126,7 +126,7 @@ export function CalibrationChart({ buckets }: { buckets: Bucket[] }) {
       </svg>
       <Tooltip tip={tip} width={width} />
       <table className="sr-only">
-        <caption>Calibration by confidence bucket</caption>
+        <caption>How often picks came true at each level of confidence</caption>
         <thead>
           <tr>
             <th>Confidence</th>

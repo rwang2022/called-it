@@ -1,12 +1,14 @@
 "use client";
 
 import { lossTo } from "@/lib/engine/payout";
+import { brier } from "@/lib/engine/scoring";
 import { MAX_STAKE, MIN_STAKE, minConfidence } from "@/lib/engine/rules";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Lock, LogOut } from "lucide-react";
+import { useEffect, useMemo, useOptimistic, useRef, useState } from "react";
+import { Check, Lock, LogOut } from "lucide-react";
 import { takePosition, withdrawPosition } from "@/lib/actions/bets";
 import { money, parseDollars, signedMoney } from "@/lib/format";
 import { useAction } from "../ui/use-action";
+import { useShake } from "../ui/use-shake";
 import { ConfirmButton } from "../ui/confirm-button";
 import { optionColor } from "./palette";
 import { FieldLabel, SidePicker } from "../ui/form-bits";
@@ -30,7 +32,10 @@ const QUICK = [500, 1000, 2000, 5000];
 
 export function PositionForm({ bet }: { bet: PositionFormBet }) {
   const [pending, exec] = useAction();
-  const mine = bet.mine;
+  const shake = useShake();
+  // What's on the server, or what you just tapped while the server catches up.
+  // Reverts on its own if the server says no (see useAction).
+  const [mine, setMine] = useOptimistic(bet.mine);
   const [optionId, setOptionId] = useState<string | null>(mine?.optionId ?? null);
   const [amountText, setAmountText] = useState(((mine?.amountCents || bet.stakeCents || 1000) / 100).toString());
   const [confidence, setConfidence] = useState(mine?.confidence ?? (bet.kind === "multi" ? Math.min(90, Math.round(100 / Math.max(2, bet.options.length)) + 15) : 65));
@@ -63,13 +68,13 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
     () =>
       bet.options.map((o) => {
         const s = [...o.stakes];
-        if (mine && mine.optionId === o.id) {
-          const i = s.indexOf(mine.amountCents);
+        if (bet.mine && bet.mine.optionId === o.id) {
+          const i = s.indexOf(bet.mine.amountCents);
           if (i >= 0) s.splice(i, 1);
         }
         return { id: o.id, stakes: s };
       }),
-    [bet.options, mine],
+    [bet.options, bet.mine],
   );
 
   // Estimated profit if this pick wins, at current stakes: each person on the
@@ -109,18 +114,30 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
       : null;
   const pickedLabel = bet.options.find((o) => o.id === optionId)?.label;
 
-  const submit = () =>
-    exec(
-      () =>
-        takePosition(bet.id, {
-          optionId: bet.kind === "challenge" ? null : optionId,
-          amountCents: amount,
-          confidence: Math.max(minConf, confidence),
-          note: note.trim() || null,
-          task: bet.kind === "challenge" ? task.trim() : null,
-        }),
-      { success: mine ? "Position updated" : bet.kind === "challenge" ? "Challenge accepted. Game on." : "You're in." },
-    );
+  const draft = {
+    optionId: bet.kind === "challenge" ? null : optionId,
+    amountCents: amount,
+    confidence: Math.max(minConf, confidence),
+    note: note.trim() || null,
+    task: bet.kind === "challenge" ? task.trim() : null,
+  };
+  // Nothing to save: what's on screen is what's locked in.
+  const lockedIn =
+    mine !== null &&
+    mine.optionId === draft.optionId &&
+    (!money_ || mine.amountCents === draft.amountCents) &&
+    mine.confidence === draft.confidence &&
+    (mine.note ?? null) === draft.note &&
+    (bet.kind !== "challenge" || (mine.task ?? "") === (draft.task ?? ""));
+  const [slams, setSlams] = useState(0);
+
+  const submit = () => {
+    setSlams((n) => n + 1);
+    exec(() => takePosition(bet.id, draft), {
+      optimistic: () => setMine({ ...draft, amountCents: money_ ? draft.amountCents : (mine?.amountCents ?? 0) }),
+      onError: shake.shake,
+    });
+  };
 
   const selectedIndex = bet.options.findIndex((o) => o.id === optionId);
   const fill = bet.kind === "challenge" ? "var(--color-iris)" : selectedIndex >= 0 ? optionColor(bet.kind, selectedIndex) : "var(--color-iris)";
@@ -147,7 +164,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
             <p className="hint mt-2">
               {bet.subjectSide != null
                 ? `It's about you, so you're on ${bet.options[bet.subjectSide]?.label ?? "your side"}. It counts toward your score like any pick.`
-                : "It's about you, so pick either side. Everyone will see it, and it won't count toward your forecasting score."}
+                : "It's about you, so pick either side. Everyone will see it, and it won't count toward your score."}
             </p>
           )}
         </div>
@@ -230,7 +247,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
           className="range"
           style={{ ["--fill" as string]: fill, ["--pct" as string]: `${((Math.max(minConf, confidence) - minConf) / (99 - minConf)) * 100}%` }}
         />
-        <p className="hint">Feeds your forecasting score. Calibration beats bravado.</p>
+        <ScoreStakes confidence={Math.max(minConf, confidence)} fill={fill} />
       </div>
 
       <div>
@@ -282,21 +299,38 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
       )}
 
       <div className="flex gap-2">
-        <button type="button" onClick={submit} disabled={!valid || pending} className="btn btn-primary btn-lg flex-1">
-          {pending
-            ? "Saving…"
-            : missing
+        {lockedIn ? (
+          <div
+            key={slams}
+            {...shake.bind}
+            className={`flex h-[54px] flex-1 items-center justify-center gap-2 rounded-[14px] border-2 font-semibold ${slams ? "slam" : ""} ${shake.cls}`}
+            style={{ borderColor: fill, color: fill, background: `color-mix(in oklab, ${fill} 12%, transparent)` }}
+            role="status"
+          >
+            <Check className="size-5" strokeWidth={3} />
+            {bet.kind === "challenge" ? "You're in" : `Locked in · ${pickedLabel}${money_ ? ` · ${money(mine!.amountCents)}` : ""}`}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={submit}
+            disabled={!valid || pending}
+            {...shake.bind}
+            className={`btn btn-primary btn-lg flex-1 ${shake.cls}`}
+          >
+            {missing
               ? missing
               : mine
-                ? "Update position"
+                ? `Switch to ${bet.kind === "challenge" ? "this" : pickedLabel}${money_ ? ` · ${money(amount)}` : ""}`
                 : bet.kind === "challenge"
                   ? "Accept challenge"
                   : `Lock in ${pickedLabel}${money_ ? ` · ${money(amount)}` : ""}`}
-        </button>
+          </button>
+        )}
         {mine && (
           <ConfirmButton
             disabled={pending}
-            onConfirm={() => exec(() => withdrawPosition(bet.id), { success: "You're out." })}
+            onConfirm={() => exec(() => withdrawPosition(bet.id), { optimistic: () => setMine(null), success: "You're out.", onError: shake.shake })}
             className="btn btn-ghost btn-lg px-4"
             confirmLabel="Withdraw?"
           >
@@ -312,6 +346,52 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
           </a>
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Live feedback while sliding: what this much confidence does to your score if
+ * you're right vs wrong, in the same points the leaderboard uses, measured
+ * against a coin-flip guess (the engine's Brier score, 0.25 for 50%). Real
+ * scores compare you with everyone else on the bet; the shape is the same:
+ * sure and right gains most, sure and wrong loses most.
+ */
+function ScoreStakes({ confidence, fill }: { confidence: number; fill: string }) {
+  const right = Math.round((0.25 - brier(confidence, true)) * 100);
+  const wrong = Math.round((0.25 - brier(confidence, false)) * 100);
+  const span = 75; // biggest possible swing at 99%
+  const fmt = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
+  const mood = confidence >= 90 ? "All in." : confidence >= 75 ? "Pretty sure." : confidence >= 60 ? "Leaning." : "Coin-flip territory.";
+  return (
+    <div className="mt-1 space-y-1.5" aria-live="polite">
+      <div className="grid grid-cols-2 gap-3 text-xs">
+        {[
+          { label: "If you're right", n: right, color: "var(--color-yes)" },
+          { label: "If you're wrong", n: wrong, color: "var(--color-no)" },
+        ].map((r) => (
+          <div key={r.label}>
+            <div className="flex items-baseline justify-between text-muted">
+              <span>{r.label}</span>
+              <span key={r.n} className="tick num text-sm font-semibold" style={{ color: r.color }}>
+                {fmt(r.n)}
+              </span>
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-edge/[0.07]">
+              <div
+                className="h-full origin-left rounded-full transition-transform duration-75"
+                style={{ background: r.color, transform: `scaleX(${Math.min(1, Math.abs(r.n) / span)})` }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="hint">
+        <span style={{ color: fill }} className="font-medium">
+          {mood}
+        </span>{" "}
+        Score points, not money. Bolder calls swing harder both ways.
+      </p>
     </div>
   );
 }

@@ -12,13 +12,13 @@ import { ClaudeGlyph } from "../ui/avatar";
 import { SHARE_LINK_VERSION } from "@/lib/ticket-art";
 
 /** Shares the bet's link. After a win it's a brag: same link, louder button. */
-export function ShareButton({ title, brag = false }: { title: string; brag?: boolean }) {
+export function ShareButton({ title, brag = false, big = false }: { title: string; brag?: boolean; big?: boolean }) {
   const toast = useToast();
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
-      className={`btn btn-sm ${brag ? "btn-primary" : "btn-ghost"}`}
+      className={big ? "btn btn-primary btn-lg w-full" : `btn ${brag ? "btn-primary" : "btn-ghost"}`}
       onClick={async () => {
         const url = `${window.location.origin}${window.location.pathname}?v=${SHARE_LINK_VERSION}`;
         if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) {
@@ -37,7 +37,7 @@ export function ShareButton({ title, brag = false }: { title: string; brag?: boo
       }}
     >
       {copied ? <Check className="size-4" /> : brag ? <Trophy className="size-4" /> : <Share2 className="size-4" />}
-      {brag ? "Brag" : "Share"}
+      {big ? (copied ? "Link copied" : "Send it to the group") : brag ? "Brag" : "Share"}
     </button>
   );
 }

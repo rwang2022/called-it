@@ -92,7 +92,7 @@ export default async function Home() {
                 sub: s.stakedCents ? "on money bets" : "no money bets",
                 tone: s.netCents > 0 ? "yes" : s.netCents < 0 ? "no" : undefined,
               },
-              { label: "Edge", value: edgePoints(s.edge), sub: s.provisional ? "provisional" : "vs the room" },
+              { label: "Score", value: edgePoints(s.edge), sub: s.provisional ? "just started" : "vs friends" },
               {
                 label: "Streak",
                 value: s.streak === 0 ? "—" : `${Math.abs(s.streak)}${s.streak > 0 ? "W" : "L"}`,

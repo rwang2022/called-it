@@ -90,6 +90,11 @@ export type BetDraft = {
   opponentTask: string;
   judgeMode: JudgeMode;
   judgeId: string | null;
+  /** From quick post: times it already worked out. A repost leaves these out. */
+  closesAt?: number;
+  resolvesAt?: number;
+  /** From quick post: open on the question, not the pick. */
+  fromQuick?: boolean;
 };
 
 export function CreateBetWizard({
@@ -107,7 +112,7 @@ export function CreateBetWizard({
 }) {
   const [pending, exec] = useAction();
   // A repost opens on the pick, ready to go. Challenges need your own task first.
-  const [step, setStep] = useState(draft && draft.kind !== "challenge" ? 1 : 0);
+  const [step, setStep] = useState(draft && draft.kind !== "challenge" && !draft.fromQuick ? 1 : 0);
   const [dir, setDir] = useState(1);
   const [now] = useState(() => Date.now());
 
@@ -134,8 +139,8 @@ export function CreateBetWizard({
   const [stakeText, setStakeText] = useState(draft && draft.stakeCents > 0 ? String(draft.stakeCents / 100) : "20");
   const [customStakes, setCustomStakes] = useState(draft?.customStakes ?? true);
 
-  const [resolvesAt, setResolvesAt] = useState(() => endOfMonth(Date.now()));
-  const [closesAt, setClosesAt] = useState(() => Math.min(presetsClose(Date.now())[3].at, endOfMonth(Date.now())));
+  const [resolvesAt, setResolvesAt] = useState(() => draft?.resolvesAt ?? endOfMonth(Date.now()));
+  const [closesAt, setClosesAt] = useState(() => draft?.closesAt ?? Math.min(presetsClose(Date.now())[3].at, endOfMonth(Date.now())));
   const [judgeMode, setJudgeMode] = useState<JudgeMode>(draft?.judgeMode ?? "creator");
   const [judgeId, setJudgeId] = useState<string | null>(draft?.judgeId ?? null);
 
@@ -660,7 +665,7 @@ export function CreateBetWizard({
                         onChange={(e) => setConfidence(Number(e.target.value))}
                         style={{ ["--pct" as string]: `${((Math.max(minConf, confidence) - minConf) / Math.max(1, 99 - minConf)) * 100}%` }}
                       />
-                      <p className="hint">Feeds your forecasting score. Calibration beats bravado.</p>
+                      <p className="hint">Counts toward your score: sure and right scores big, sure and wrong costs big.</p>
                     </div>
                     <div>
                       <label className="label" htmlFor="mynote">
@@ -739,7 +744,7 @@ export function CreateBetWizard({
                       />
                       {unrated && (
                         <p className="mt-3 rounded-xl border border-gold/40 bg-gold/[0.07] px-3 py-2 text-xs text-gold">
-                          Betting closes in under an hour, so this one will be unrated: fine for fun, but it won&apos;t count toward anyone&apos;s forecasting score.
+                          Betting closes in under an hour, so it&apos;s just for fun: it won&apos;t count toward anyone&apos;s score.
                         </p>
                       )}
                     </TermRow>
