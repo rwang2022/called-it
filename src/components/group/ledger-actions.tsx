@@ -90,6 +90,9 @@ export function CancelPaymentButton({ paymentId }: { paymentId: string }) {
 
 export function RecordPaymentForm({ groupId, people }: { groupId: string; people: { id: string; name: string }[] }) {
   const [pending, exec] = useAction();
+  const shake = useShake();
+  // Shown the instant you tap; back to the button (fields kept) if the server says no.
+  const [sent, setSent] = useOptimistic<"paid" | "received" | null>(null);
   const [direction, setDirection] = useState<"paid" | "received">("paid");
   const [who, setWho] = useState(people[0]?.id ?? "");
   const [amount, setAmount] = useState("");
@@ -103,6 +106,8 @@ export function RecordPaymentForm({ groupId, people }: { groupId: string; people
         e.preventDefault();
         if (!cents || !who) return;
         exec(() => recordPayment({ groupId, counterpartyId: who, direction, amountCents: cents, note: note.trim() || null }), {
+          optimistic: () => setSent(direction),
+          onError: shake.shake,
           success: direction === "paid" ? "Recorded — they'll be asked to confirm." : "Recorded.",
           onDone: () => {
             setAmount("");
@@ -132,9 +137,15 @@ export function RecordPaymentForm({ groupId, people }: { groupId: string; people
         </div>
       </div>
       <input className="input" maxLength={140} placeholder="Note (e.g. Venmo)" value={note} onChange={(e) => setNote(e.target.value)} />
-      <button className="btn btn-primary w-full" disabled={pending || !cents}>
-        Record payment
-      </button>
+      {sent ? (
+        <div className="flex justify-center">
+          <Done tone={sent === "paid" ? "muted" : "yes"}>{sent === "paid" ? "Recorded · waiting on them" : "Recorded"}</Done>
+        </div>
+      ) : (
+        <button {...shake.bind} className={`btn btn-primary w-full ${shake.cls}`} disabled={pending || !cents}>
+          Record payment
+        </button>
+      )}
     </form>
   );
 }

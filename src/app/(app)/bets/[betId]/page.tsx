@@ -66,12 +66,22 @@ export default async function BetPage({ params, searchParams }: Props) {
   if (!g) notFound();
   await housekeeping([g.groupId]);
   // betOutlook checks for itself that the bet is open (null otherwise), so it can run alongside.
-  const [d, scores, outlook, mute, me] = await Promise.all([
+  const isNew = sp.new === "1";
+  const [d, scores, outlook, mute, me, soloGroup] = await Promise.all([
     betDetail(betId, user.id),
     betScores(betId),
     betOutlook(betId),
     db.select({ betId: commentMutes.betId }).from(commentMutes).where(and(eq(commentMutes.betId, betId), eq(commentMutes.userId, user.id))).get(),
     db.select({ muteComments: users.muteComments }).from(users).where(eq(users.id, user.id)).get(),
+    // Just posted into a group nobody else has joined yet: the invite matters more than the link.
+    isNew
+      ? db
+          .select({ inviteCode: groups.inviteCode, members: sql<number>`(select count(*) from ${groupMembers} where ${groupMembers.groupId} = ${groups.id})` })
+          .from(groups)
+          .where(eq(groups.id, g.groupId))
+          .get()
+          .then((row) => (row && row.members <= 1 ? row.inviteCode : null))
+      : null,
   ]);
   if (!d) notFound();
   const { bet, raw, tally } = d;
@@ -100,16 +110,6 @@ export default async function BetPage({ params, searchParams }: Props) {
       raw.status === "open" &&
       phaseOf(raw, now) === "awaiting" &&
       (raw.claudeResolve === "none" || raw.claudeResolve === "pending"));
-  const isNew = sp.new === "1";
-  // Just posted into a group nobody else has joined yet: the invite matters more than the link.
-  const soloGroup = isNew
-    ? await db
-        .select({ inviteCode: groups.inviteCode, members: sql<number>`(select count(*) from ${groupMembers} where ${groupMembers.groupId} = ${groups.id})` })
-        .from(groups)
-        .where(eq(groups.id, bet.groupId))
-        .get()
-        .then((g) => (g && g.members <= 1 ? g.inviteCode : null))
-    : null;
   // Same people noticeComment notifies: anyone with a stake or a say, plus earlier commenters.
   const commentsReachYou =
     [bet.creator.id, bet.judgeMode === "claude" ? null : bet.judge?.id, bet.subject?.id, bet.challengeOpponent?.id].includes(user.id) ||

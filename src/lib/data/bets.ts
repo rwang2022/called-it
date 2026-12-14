@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, desc, eq, inArray, ne, notInArray, or } from "drizzle-orm";
 import { db } from "../db";
 import {
@@ -375,15 +376,18 @@ export async function attentionFor(
   return items;
 }
 
-/** The bet's group, only if `userId` is a member of it: one round trip instead of two. */
-export async function memberGroupOf(betId: string, userId: string) {
-  return db
+/**
+ * The bet's group, only if `userId` is a member of it: one round trip instead of two.
+ * Per request, so generateMetadata and the page share one lookup.
+ */
+export const memberGroupOf = cache(async (betId: string, userId: string) =>
+  db
     .select({ groupId: bets.groupId, title: bets.title })
     .from(bets)
     .innerJoin(groupMembers, and(eq(groupMembers.groupId, bets.groupId), eq(groupMembers.userId, userId)))
     .where(eq(bets.id, betId))
-    .get();
-}
+    .get(),
+);
 
 export async function groupOf(betId: string) {
   return db.select({ groupId: bets.groupId }).from(bets).where(eq(bets.id, betId)).get();

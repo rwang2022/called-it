@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "../db";
-import { betOptions, bets, commentMutes, comments, groupMembers, positions, reviews, type Outcome } from "../db/schema";
+import { activity, betOptions, bets, commentMutes, comments, groupMembers, positions, reviews, type Outcome } from "../db/schema";
 import { newId } from "../ids";
 import { isCategory } from "../categories";
 import {
@@ -204,11 +204,26 @@ export async function createBet(input: CreateBetInput) {
   return res;
 }
 
-async function loadBetForMember(betId: string) {
-  const bet = await db.select().from(bets).where(eq(bets.id, betId)).get();
-  if (!bet) fail("That bet doesn't exist.");
-  const { user } = await actionMember(bet.groupId);
-  return { bet, user };
+/**
+ * The bet and the caller's membership of its group in one round trip (a left
+ * join, so "no such bet" and "not a member" still fail separately). `extra`
+ * runs alongside: reads that only need the bet id, so the action's checks
+ * don't wait on a second wave. Nothing is written before both checks pass.
+ */
+async function loadBetForMember<T = undefined>(betId: string, extra?: (userId: string) => Promise<T>) {
+  const user = await actionUser();
+  const [row, more] = await Promise.all([
+    db
+      .select({ bet: bets, member: groupMembers.userId })
+      .from(bets)
+      .leftJoin(groupMembers, and(eq(groupMembers.groupId, bets.groupId), eq(groupMembers.userId, user.id)))
+      .where(eq(bets.id, betId))
+      .get(),
+    extra ? extra(user.id) : (undefined as T),
+  ]);
+  if (!row) fail("That bet doesn't exist.");
+  if (!row.member) fail("You're not a member of this group.");
+  return { bet: row.bet, user, more };
 }
 
 const TakePosition = z.object({
@@ -222,14 +237,27 @@ const TakePosition = z.object({
 export async function takePosition(betId: string, input: z.input<typeof TakePosition>) {
   return run(async () => {
     const p = TakePosition.parse(input);
-    const { bet, user } = await loadBetForMember(betId);
+    // Options and any existing pick only need the bet id: fetch them with the bet.
+    const {
+      bet,
+      user,
+      more: [opts, existing],
+    } = await loadBetForMember(betId, (me) =>
+      Promise.all([
+        db.select().from(betOptions).where(eq(betOptions.betId, betId)).orderBy(betOptions.sortOrder),
+        db
+          .select({ id: positions.id })
+          .from(positions)
+          .where(and(eq(positions.betId, betId), eq(positions.userId, me)))
+          .get(),
+      ]),
+    );
     const check = canTakePosition(bet, user.id, Date.now());
     if (!check.ok) fail(check.reason);
 
     let optionId: string | null = null;
     let optionCount = 0;
     if (bet.kind !== "challenge") {
-      const opts = await db.select().from(betOptions).where(eq(betOptions.betId, betId)).orderBy(betOptions.sortOrder);
       optionCount = opts.length;
       const idx = opts.findIndex((o) => o.id === p.optionId);
       if (idx < 0) fail("Pick a side.");
@@ -244,11 +272,6 @@ export async function takePosition(betId: string, input: z.input<typeof TakePosi
     const amount = !money ? 0 : bet.customStakes ? p.amountCents : bet.stakeCents;
     if (money && (amount < MIN_STAKE || amount > MAX_STAKE)) fail(`Stake must be between ${STAKE_RANGE}.`);
 
-    const existing = await db
-      .select({ id: positions.id })
-      .from(positions)
-      .where(and(eq(positions.betId, betId), eq(positions.userId, user.id)))
-      .get();
     const values = {
       optionId,
       amountCents: amount,
@@ -260,13 +283,18 @@ export async function takePosition(betId: string, input: z.input<typeof TakePosi
     if (existing) {
       await db.update(positions).set(values).where(eq(positions.id, existing.id));
     } else {
-      await db.insert(positions).values({ id: newId(), betId, userId: user.id, ...values });
-      await logActivity({
-        groupId: bet.groupId,
-        betId,
-        actorId: user.id,
-        type: bet.kind === "challenge" ? "challenge_accepted" : "position_taken",
-      });
+      // The pick and its feed line land together, in one round trip.
+      await db.batch([
+        db.insert(positions).values({ id: newId(), betId, userId: user.id, ...values }),
+        db.insert(activity).values({
+          id: newId(),
+          groupId: bet.groupId,
+          betId,
+          actorId: user.id,
+          type: bet.kind === "challenge" ? "challenge_accepted" : "position_taken",
+          data: null,
+        }),
+      ]);
     }
     refresh();
   });
@@ -283,8 +311,9 @@ export async function withdrawPosition(betId: string) {
 
 export async function cancelBet(betId: string) {
   return run(async () => {
-    const { bet, user } = await loadBetForMember(betId);
-    const ps = await db.select({ userId: positions.userId }).from(positions).where(eq(positions.betId, betId));
+    const { bet, user, more: ps } = await loadBetForMember(betId, () =>
+      db.select({ userId: positions.userId }).from(positions).where(eq(positions.betId, betId)),
+    );
     const check = canCancel(bet, ps, user.id);
     if (!check.ok) fail(check.reason);
     const now = new Date();
@@ -307,11 +336,16 @@ export async function callBet(betId: string, input: { outcome: Outcome; note: st
   return run(async () => {
     const outcome = OutcomeSchema.parse(input.outcome);
     const note = text(1000, "Note").parse(input.note) ?? null;
-    const { bet, user } = await loadBetForMember(betId);
-    const [opts, ps] = await Promise.all([
-      db.select({ id: betOptions.id }).from(betOptions).where(eq(betOptions.betId, betId)),
-      db.select({ id: positions.id, userId: positions.userId }).from(positions).where(eq(positions.betId, betId)),
-    ]);
+    const {
+      bet,
+      user,
+      more: [opts, ps],
+    } = await loadBetForMember(betId, () =>
+      Promise.all([
+        db.select({ id: betOptions.id }).from(betOptions).where(eq(betOptions.betId, betId)),
+        db.select({ id: positions.id, userId: positions.userId }).from(positions).where(eq(positions.betId, betId)),
+      ]),
+    );
     const check = canPropose(bet, user.id, Date.now(), ps.length);
     if (!check.ok) fail(check.reason);
     const valid = validateOutcome(bet.kind, outcome, opts.map((o) => o.id), ps.map((p) => p.id));
@@ -327,11 +361,16 @@ export async function reviewCall(betId: string, input: { verdict: "confirm" | "d
     const verdict = z.enum(["confirm", "dispute"]).parse(input.verdict);
     const reason = text(500, "Reason").parse(input.reason) ?? null;
     if (verdict === "dispute" && !reason) fail("Say briefly why you're disputing.");
-    const { bet, user } = await loadBetForMember(betId);
-    const [ps, rs] = await Promise.all([
-      db.select({ userId: positions.userId }).from(positions).where(eq(positions.betId, betId)),
-      db.select().from(reviews).where(eq(reviews.betId, betId)),
-    ]);
+    const {
+      bet,
+      user,
+      more: [ps, rs],
+    } = await loadBetForMember(betId, () =>
+      Promise.all([
+        db.select({ userId: positions.userId }).from(positions).where(eq(positions.betId, betId)),
+        db.select().from(reviews).where(eq(reviews.betId, betId)),
+      ]),
+    );
     const check = canReview(bet, ps, rs, user.id);
     if (!check.ok) fail(check.reason);
     await withNotifications(user.id, async () => {

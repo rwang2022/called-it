@@ -34,8 +34,8 @@ export async function generateMetadata({ params }: Props) {
 export default async function GroupPage({ params, searchParams }: Props) {
   const { groupId } = await params;
   const sp = await searchParams;
-  const { user, group } = await requireMember(groupId);
-  await housekeeping([groupId]);
+  // The sweep only moves due bets along (as the cron would), so it needn't wait for the membership check.
+  const [{ user, group }] = await Promise.all([requireMember(groupId), housekeeping([groupId])]);
   const now = requestNow();
   const [all, feed] = await Promise.all([groupBets(groupId, user.id), groupActivity(groupId, 16)]);
   // Old links (?f=open, ?f=call, ?f=all) still land somewhere sensible.

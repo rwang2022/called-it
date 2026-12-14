@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, eq, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "../db";
@@ -24,14 +25,17 @@ export async function membership(groupId: string, userId: string) {
     .get();
 }
 
-/** Resolves the signed-in user and the group, or 404s if they aren't a member. */
-export async function requireMember(groupId: string) {
+/**
+ * Resolves the signed-in user and the group, or 404s if they aren't a member.
+ * Per request, so the group layout, page and metadata share one lookup.
+ */
+export const requireMember = cache(async (groupId: string) => {
   const user = await requireUser();
   const [group, m] = await Promise.all([db.select().from(groups).where(eq(groups.id, groupId)).get(), membership(groupId, user.id)]);
   if (!group) notFound();
   if (!m) notFound();
   return { user, group, role: m.role };
-}
+});
 
 /** The user's groups as a subquery, so a query can filter by them without waiting for the list first. */
 export const groupsOfUser = (userId: string) =>
