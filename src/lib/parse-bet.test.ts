@@ -193,6 +193,14 @@ describe("parseWhen", () => {
     expect(at("12/20")).toBe(eod(2025, 11, 20));
     expect(at("1/5/2027")).toBe(eod(2027, 0, 5));
   });
+  it("reads a month on its own", () => {
+    expect(at("by August")).toBe(eod(2026, 6, 31));
+    expect(at("before march")).toBe(eod(2026, 1, 28));
+    expect(at("in August")).toBe(eod(2026, 7, 31));
+    expect(at("end of december")).toBe(eod(2025, 11, 31));
+    expect(at("by May 1")).toBe(eod(2026, 4, 1));
+    expect(at("Sam may win")).toBeNull();
+  });
   it("reads period ends", () => {
     expect(at("end of month")).toBe(eod(2025, 11, 31));
     expect(at("eoy")).toBe(eod(2025, 11, 31));

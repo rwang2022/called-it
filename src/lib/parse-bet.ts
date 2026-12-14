@@ -116,6 +116,17 @@ export function parseWhen(text: string, now: number): Hit | null {
       },
     ],
     [
+      // A month on its own: "by August" is before August starts; "in August" / "end of August" is by its last day.
+      new RegExp(`\\b(by|before|in|during|end of|the end of|until)\\s+${MONTH_RE}\\b(?!\\s*\\d)`, "i"),
+      (m) => {
+        const month = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase());
+        const before = /^(by|before|until)$/i.test(m[1]);
+        const at = (y: number) => endOfDay(new Date(y, before ? month : month + 1, 0));
+        const y = n.getFullYear();
+        return at(y) >= now ? at(y) : at(y + 1);
+      },
+    ],
+    [
       /\b(?:by\s+|before\s+|on\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/,
       (m) => {
         const month = Number(m[1]) - 1;
