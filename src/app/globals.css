@@ -464,6 +464,15 @@ select optgroup {
   }
   .tap:active:not(:disabled) { transform: scale(0.97); transition-duration: 0s; }
   /* A chosen side settles in with a small overshoot. */
+  /* Toasts: rise in with a little spring, sink out. */
+  .toast-in { animation: toast-in 0.34s var(--ease-spring) both; }
+  .toast-out { animation: toast-out 0.18s ease-in both; }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  }
+  @keyframes toast-out {
+    to { opacity: 0; transform: translateY(8px) scale(0.96); }
+  }
   .pop { animation: pop 0.32s var(--ease-spring); }
   @keyframes pop {
     0% { transform: scale(0.94); }
