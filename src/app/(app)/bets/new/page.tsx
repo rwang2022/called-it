@@ -7,8 +7,7 @@ import { requireUser } from "@/lib/auth/current";
 import { claudeEnabled } from "@/lib/claude/agent";
 import { EmptyState } from "@/components/ui/section";
 import { JoinByCode } from "@/components/join-by-code";
-import { CreateBetWizard, type BetDraft } from "@/components/create/wizard";
-import { QuickPost } from "@/components/create/quick-post";
+import { BetForm, type BetDraft } from "@/components/create/bet-form";
 
 export const metadata = { title: "New bet" };
 // Claude's sealed pick runs in after() once the bet is posted; give it room.
@@ -82,18 +81,7 @@ export default async function NewBetPage({ searchParams }: { searchParams: Promi
   const initialGroup = draft?.groupId ?? mine.find((g) => g.id === sp.group)?.id ?? mine[0].id;
 
   const groupsWithMembers = mine.map((g) => ({ ...g, members: members.filter((m) => m.groupId === g.id).map(({ id, name, image }) => ({ id, name, image })) }));
-  // New bets start as one line of text; a repost goes straight to the full form it came from.
-  if (!draft) {
-    return <QuickPost me={{ id: user.id, name: user.name, image: user.image }} groups={groupsWithMembers} initialGroupId={initialGroup} claudeOn={claudeEnabled()} />;
-  }
-
   return (
-    <CreateBetWizard
-      me={{ id: user.id, name: user.name, image: user.image }}
-      groups={mine.map((g) => ({ ...g, members: members.filter((m) => m.groupId === g.id).map(({ id, name, image }) => ({ id, name, image })) }))}
-      initialGroupId={initialGroup}
-      claudeOn={claudeEnabled()}
-      draft={draft}
-    />
+    <BetForm me={{ id: user.id, name: user.name, image: user.image }} groups={groupsWithMembers} initialGroupId={initialGroup} claudeOn={claudeEnabled()} draft={draft} />
   );
 }
