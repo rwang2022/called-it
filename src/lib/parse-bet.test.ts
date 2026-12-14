@@ -113,6 +113,41 @@ describe("parseBet: friends whose names are words", () => {
   });
 });
 
+describe("parseBet: races, match-ups, close dates", () => {
+  const ctx3 = { now, meId: "me", members: [{ id: "me", name: "Ryan Wang" }, { id: "oscar", name: "Oscar" }, { id: "jo", name: "Jo" }] };
+  it("reads 'A or B first' as a race with Neither", () => {
+    const p = parseBet("Can Oscar get 5 pullups or Ryan get 1 135lb weighted pull up first by end of year", ctx3);
+    expect(p.kind).toBe("multi");
+    expect(p.title).toBe("Who's first by end of year: Oscar or Ryan?");
+    expect(p.options).toEqual(["Oscar (5 pullups)", "Ryan (1 135lb weighted pull up)", "Neither"]);
+    expect(p.involved).toEqual(["oscar", "me"]);
+    expect(p.subjectId).toBeNull();
+    expect(p.resolvesAt).toBe(eod(2025, 11, 31));
+    expect(p.isPublic).toBe(false);
+  });
+  it("reads 'A vs B' as who wins", () => {
+    const p = parseBet("Oscar vs Jo arm wrestle tonight $5", ctx3);
+    expect(p.title).toBe("Oscar vs Jo arm wrestle tonight: who wins?");
+    expect(p.options).toEqual(["Oscar", "Jo"]);
+    expect(p.involved).toEqual(["oscar", "jo"]);
+    expect(p.stake).toEqual({ mode: "money", cents: 500 });
+    const q = parseBet("Lakers vs Celtics tonight", ctx3);
+    expect(q.options).toEqual(["Lakers", "Celtics"]);
+    expect(q.isPublic).toBe(true);
+  });
+  it("knows the poster by name", () => {
+    expect(parseBet("Ryan runs a 5k Friday", ctx3).subjectId).toBe("me");
+  });
+  it("reads a separate betting close", () => {
+    const p = parseBet("Jo moves out by end of month, bets close Friday", ctx3);
+    expect(p.closesAt).toBe(eod(2025, 11, 12));
+    expect(p.resolvesAt).toBe(eod(2025, 11, 31));
+    expect(p.title).toBe("Will Jo move out by end of month?");
+    expect(parseBet("Will it snow christmas, betting locks tomorrow", ctx3).closesAt).toBe(eod(2025, 11, 11));
+    expect(parseBet("Will it snow christmas", ctx3).closesAt).toBeNull();
+  });
+});
+
 describe("parseStake", () => {
   it("reads dollars and bucks", () => {
     expect(parseStake("$20").stake).toEqual({ mode: "money", cents: 2000 });

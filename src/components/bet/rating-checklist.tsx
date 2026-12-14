@@ -45,7 +45,7 @@ export function RatingChecklist({
       </div>
       <ul className="space-y-2.5 text-sm">
         <Item ok={o.enoughForecasters}>
-          {o.forecasters === 1 ? "1 person has" : `${o.forecasters} people have`} forecast it <span className="text-muted">(needs 2)</span>
+          {o.forecasters === 1 ? "1 person has" : `${o.forecasters} people have`} picked a side <span className="text-muted">(needs 2)</span>
           {o.newMembers > 0 && <span className="block text-xs text-muted">New members&apos; picks don&apos;t count in their first week.</span>}
         </Item>
         <Item ok={o.openLongEnough}>

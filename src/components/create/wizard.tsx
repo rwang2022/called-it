@@ -704,7 +704,7 @@ export function CreateBetWizard({
                                 <input id="stake" inputMode="decimal" className="input num pl-8 !text-xl" value={stakeText} onChange={(e) => setStake(e.target.value)} />
                               </div>
                               <div className="mt-2 flex gap-1.5">
-                                {[5, 10, 20, 50, 100].map((v) => (
+                                {[1, 5, 10, 20].map((v) => (
                                   <button
                                     key={v}
                                     type="button"

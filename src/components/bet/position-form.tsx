@@ -28,7 +28,7 @@ export type PositionFormBet = {
   mine: { optionId: string | null; amountCents: number; confidence: number; note: string | null; task: string | null } | null;
 };
 
-const QUICK = [500, 1000, 2000, 5000];
+const QUICK = [100, 500, 1000, 2000];
 
 export function PositionForm({ bet }: { bet: PositionFormBet }) {
   const [pending, exec] = useAction();

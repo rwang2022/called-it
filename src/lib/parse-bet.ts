@@ -24,6 +24,10 @@ export type ParsedBet = {
   resolvesAt: number | null;
   /** The words that set resolvesAt, for showing back ("by NYE"). */
   when: string | null;
+  /** When betting closes, if the text says ("bets close Friday"). Otherwise the poster's default. */
+  closesAt: number | null;
+  /** Everyone the bet names (the poster too, when they're in it), so the judge can be someone else. */
+  involved: string[];
   /** About something anyone can look up (prices, games, news) rather than a friend. */
   isPublic: boolean;
   category: CategoryId;
@@ -237,6 +241,60 @@ function optionsOf(text: string): string[] {
   return opts.length >= 2 && opts.length <= 8 && uniq.length === opts.length && opts.every((o) => o.length <= 60) ? opts : [];
 }
 
+/** "bets close Friday", "betting locks tomorrow", "picks lock at 9pm": a close time, separate from the result date. */
+export function parseClose(text: string, now: number): { at: number; match: string } | null {
+  const lead = /\b(?:betting|bets|picks?|entries)\s+(?:close[sd]?|lock(?:s|ed)?|end[s]?)\b\s*(?:at\s+|on\s+|by\s+)?|\b(?:close|lock)\s+(?:bets|betting|picks)\s*(?:at\s+|on\s+|by\s+)?/i;
+  const m = text.match(lead);
+  if (!m || m.index === undefined) return null;
+  const after = text.slice(m.index + m[0].length);
+  const w = parseWhen(after, now);
+  if (!w) return null;
+  const i = after.indexOf(w.match);
+  if (i > 3) return null; // the date has to follow the phrase, not turn up later in the sentence
+  return { at: w.at, match: text.slice(m.index, m.index + m[0].length + i + w.match.length) };
+}
+
+type Named = { id: string; first: string };
+
+/** "Oscar gets 5 pullups or Ryan gets a weighted pull-up first, by end of year" → a race. */
+function raceOf(text: string, people: Named[]) {
+  const m = text.match(/^(?:(?:can|will|does|do|who'?ll|who will|who)\s+)?(.+?)\s+or\s+(.+?)\s+first\b(.*)$/i);
+  if (!m) return null;
+  const lead = (part: string) => {
+    const p = people.find((x) => new RegExp(`^${escapeRe(x.first)}\\b`, "i").test(part));
+    if (!p) return null;
+    const task = part
+      .slice(p.first.length)
+      .trim()
+      .replace(/^(?:can\s+|will\s+|to\s+)?(?:gets?|does|do|hits?|reach(?:es)?|finish(?:es)?|completes?)\s+/i, "");
+    return { person: p, task };
+  };
+  const a = lead(m[1]);
+  const b = lead(m[2]);
+  if (!a || !b || a.person.id === b.person.id) return null;
+  const tail = tidy(m[3].replace(/^[\s,]+/, "")).replace(/[?.!]+$/, "");
+  const label = (x: { person: Named; task: string }) => (x.task ? `${x.person.first} (${x.task})` : x.person.first).slice(0, 60);
+  return {
+    title: `Who's first${tail ? ` ${tail}` : ""}: ${a.person.first} or ${b.person.first}?`,
+    options: [label(a), label(b), "Neither"],
+    involved: [a.person.id, b.person.id],
+  };
+}
+
+/** "Oscar vs Ryan arm wrestle" → who wins, Oscar or Ryan. */
+function versusOf(text: string, people: Named[]) {
+  const m = text.match(/^(?:the\s+)?([\w'.-]+)\s+(?:vs\.?|versus|v\.?)\s+(?:the\s+)?([\w'.-]+)(.*)$/i);
+  if (!m || m[1].toLowerCase() === m[2].toLowerCase()) return null;
+  const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
+  const rest = tidy(m[3]).replace(/[?.!]+$/, "");
+  const involved = [m[1], m[2]].map((w) => people.find((p) => p.first.toLowerCase() === w.toLowerCase())?.id).filter((x): x is string => Boolean(x));
+  return {
+    title: `${cap(m[1])} vs ${cap(m[2])}${rest ? ` ${rest}` : ""}: who wins?`,
+    options: [cap(m[1]), cap(m[2])],
+    involved,
+  };
+}
+
 /** Names that are also everyday words: only a capitalised use counts ("mark my words" isn't Mark). */
 const WORDLIKE = new Set(["will", "may", "june", "april", "august", "mark", "bill", "grace", "hope", "joy", "rich", "pat", "sue", "art", "max", "rose", "faith", "dawn", "summer", "frank", "chase", "drew", "jack", "gene", "sky", "can", "don", "dick", "harry", "ray", "rob", "sunny"]);
 const MONTH_NAMES = new Set(["may", "june", "april", "august", "january", "march", "july"]);
@@ -268,6 +326,9 @@ export function parseBet(raw: string, ctx: ParseContext): ParsedBet {
   // "$20 says Sam …"
   text = text.replace(/^says\s+/i, "");
 
+  // "bets close Friday" sets when betting closes; the rest of the text sets when the answer is known.
+  const close = parseClose(text, ctx.now);
+  if (close) text = tidy(text.replace(close.match, " ").replace(/\s*[,;]\s*$/, "").replace(/\s*,\s*,/g, ","));
   const when = parseWhen(text, ctx.now);
 
   // Who it's about: a friend's first name, or the poster ("I", "I'll", "my").
@@ -275,7 +336,7 @@ export function parseBet(raw: string, ctx: ParseContext): ParsedBet {
   const me = ctx.members.find((m) => m.id === ctx.meId);
   let subjectId: string | null = null;
   let who: string | null = null;
-  for (const m of others) {
+  for (const m of me ? [...others, me] : others) {
     const f = firstName(m.name);
     if (f.length > 1 && mentions(text, f)) {
       subjectId = m.id;
@@ -300,9 +361,17 @@ export function parseBet(raw: string, ctx: ParseContext): ParsedBet {
     text = text.replace(/\bmy\b/gi, `${name}'s`).replace(/\bme\b/gi, name);
   }
 
-  const options = optionsOf(text);
+  // Head-to-head: "A or B first" (a race, with Neither) and "A vs B" (who wins).
+  const named: Named[] = ctx.members.map((m) => ({ id: m.id, first: firstName(m.name) })).filter((m) => m.first.length > 1);
+  const contest = raceOf(text, named) ?? versusOf(text, named);
+  const options = contest?.options ?? optionsOf(text);
   const kind: ParsedBet["kind"] = options.length >= 2 ? "multi" : "binary";
-  const { title, lean } = questionOf(text, who);
+  const asked = questionOf(text, who);
+  const title = contest?.title ?? asked.title;
+  const lean = contest ? null : asked.lean;
+  // Races and match-ups are about two people at once: nobody is "the" subject, but they're all in it.
+  if (contest) subjectId = null;
+  const involved = contest?.involved ?? (subjectId ? [subjectId] : []);
 
   // Topic from the words that aren't names ("Mark" isn't markets).
   let topical = text;
@@ -313,7 +382,7 @@ export function parseBet(raw: string, ctx: ParseContext): ParsedBet {
   const ticker = /\b[A-Z]{3,5}\b/.test(topical.replace(/\b(NYE|EOD|EOW|EOM|EOY|USD|LOL|OMG)\b/g, ""));
   const category: CategoryId = guessCategory(topical) ?? (ticker ? "markets" : "other");
   // A friend's push-ups are private; a price or a game is something anyone (and Claude) can check.
-  const isPublic = !subjectId && categoryOf(category).publicByDefault;
+  const isPublic = involved.length === 0 && categoryOf(category).publicByDefault;
 
   return {
     title: title.slice(0, 140),
@@ -323,6 +392,8 @@ export function parseBet(raw: string, ctx: ParseContext): ParsedBet {
     stake,
     resolvesAt: when?.at ?? null,
     when: when ? when.match.trim() : null,
+    closesAt: close?.at ?? null,
+    involved,
     isPublic,
     category,
     lean,

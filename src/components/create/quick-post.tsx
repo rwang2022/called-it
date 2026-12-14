@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Bot, CalendarClock, Gavel, Globe, Lock, SlidersHorizontal, UserRound, Wallet } from "lucide-react";
+import { Bot, CalendarClock, Gavel, Globe, Lock, SlidersHorizontal, UserRound, Users, Wallet } from "lucide-react";
 import { createBet, type CreateBetInput } from "@/lib/actions/bets";
 import { parseBet } from "@/lib/parse-bet";
 import { firstName, money, parseDollars } from "@/lib/format";
@@ -23,6 +23,10 @@ const endOfDay = (ms: number) => {
   return x.getTime();
 };
 const day = (ms: number) => new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(ms);
+const time = (ms: number) => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(ms);
+const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+/** "Sat, Dec 13", with the time when it's today or two dates share a day. */
+const when = (ms: number, now: number, other: number) => (sameDay(ms, now) || sameDay(ms, other) ? `${sameDay(ms, now) ? "today" : day(ms)} ${time(ms)}` : day(ms));
 
 /**
  * The fast way to post: type the argument the way you'd text it, tap the side
@@ -55,22 +59,24 @@ export function QuickPost({ me, groups, initialGroupId, claudeOn }: { me: Member
   // Ruthless defaults.
   const stake = p.stake ?? (usual.bragging ? { mode: "bragging" as const } : { mode: "money" as const, cents: usual.cents });
   const resolvesGuess = p.resolvesAt ?? endOfDay(now + 7 * D);
-  // Betting stays open long enough to count (1h) and closes by the deadline, or in 3 days if that's sooner.
-  const closesAt = Math.max(now + H, Math.min(resolvesGuess, now + 3 * D));
+  // Betting closes when the text says; otherwise by the deadline, or in 3 days if that's sooner.
+  // Either way it stays open long enough to count (1h), and the answer can't come before it closes.
+  const closesAt = Math.max(now + H, p.closesAt ?? Math.min(resolvesGuess, now + 3 * D));
   const resolvesAt = Math.max(resolvesGuess, closesAt);
   const subject = group.members.find((m) => m.id === p.subjectId) ?? null;
   const subjectIsMe = subject?.id === me.id;
-  // A neutral judge: Claude for public facts; a friend when it's about you; otherwise you.
-  const neutral = group.members.find((m) => m.id !== me.id && m.id !== subject?.id) ?? null;
+  const imIn = p.involved.includes(me.id);
+  // A neutral judge: Claude for public facts; a friend who isn't in it when you are; otherwise you.
+  const neutral = group.members.find((m) => m.id !== me.id && !p.involved.includes(m.id)) ?? null;
   const judge: { mode: "claude" | "person" | "creator"; id: string | null; label: string } =
     p.isPublic && claudeOn
       ? { mode: "claude", id: null, label: "Claude" }
-      : subjectIsMe && neutral
+      : imIn && neutral
         ? { mode: "person", id: neutral.id, label: firstName(neutral.name) }
         : { mode: "creator", id: null, label: "You" };
 
   const sides = p.kind === "multi" ? p.options : ["Yes", "No"];
-  const ready = p.title.length >= 5 && !(subjectIsMe && !neutral);
+  const ready = p.title.length >= 5 && !(imIn && !neutral);
 
   const payload = (pick: number | null): CreateBetInput => ({
     groupId,
@@ -145,10 +151,19 @@ export function QuickPost({ me, groups, initialGroupId, claudeOn }: { me: Member
   const chips: { icon: React.ReactNode; label: string }[] = ready
     ? [
         { icon: <Wallet className="size-3.5" />, label: stake.mode === "money" ? `${money(stake.cents)} each` : "Bragging rights" },
-        { icon: <CalendarClock className="size-3.5" />, label: `Answer by ${day(resolvesAt)}` },
+        { icon: <Lock className="size-3.5" />, label: `Bets close ${when(closesAt, now, resolvesAt)}` },
+        { icon: <CalendarClock className="size-3.5" />, label: `Result by ${when(resolvesAt, now, closesAt)}` },
         ...(subject ? [{ icon: <UserRound className="size-3.5" />, label: subjectIsMe ? "About you" : `About ${firstName(subject.name)}` }] : []),
+        ...(!subject && p.involved.length >= 2
+          ? [
+              {
+                icon: <UserRound className="size-3.5" />,
+                label: p.involved.map((id) => (id === me.id ? "you" : firstName(group.members.find((m) => m.id === id)?.name ?? ""))).join(" vs "),
+              },
+            ]
+          : []),
         { icon: judge.mode === "claude" ? <Bot className="size-3.5" /> : <Gavel className="size-3.5" />, label: `${judge.label} judge${judge.mode === "creator" ? "" : "s"}` },
-        { icon: p.isPublic ? <Globe className="size-3.5" /> : <Lock className="size-3.5" />, label: p.isPublic ? "Real-world, Claude can check" : "Just the group" },
+        { icon: p.isPublic ? <Globe className="size-3.5" /> : <Users className="size-3.5" />, label: p.isPublic ? "Real-world, Claude can check" : "Just the group" },
       ]
     : [];
 
@@ -205,10 +220,10 @@ export function QuickPost({ me, groups, initialGroupId, claudeOn }: { me: Member
               ))}
             </div>
           </div>
-        ) : subjectIsMe && !neutral && p.title.length >= 5 ? (
-          <p className="hint">It&apos;s about you, so someone else has to judge it. Invite a friend to the group first.</p>
+        ) : imIn && !neutral && p.title.length >= 5 ? (
+          <p className="hint">You&apos;re in this one, so someone outside it has to judge. Invite another friend to the group first.</p>
         ) : (
-          <p className="hint">Try “Jo is late tonight”, “I bet Mark gets the job $10”, or “Will BTC hit 120k Friday”.</p>
+          <p className="hint">Try “Jo is late tonight $5”, “Sam or Jo runs a 5k first by May”, “Mark vs Jo pool”, or “Will BTC hit 120k by Friday, bets close tomorrow”.</p>
         )}
       </div>
 
