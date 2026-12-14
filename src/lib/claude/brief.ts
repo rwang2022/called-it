@@ -156,7 +156,7 @@ export type Research = {
   ok: number;
   /** Search error codes, including "empty" for searches that came back with nothing. */
   errors: string[];
-  /** Code-execution runs (dynamic filtering) that finished cleanly. */
+  /** Code-execution runs (dynamic filtering) that finished cleanly and printed something. */
   codeOk: number;
   /** Every URL the searches returned, with its title. */
   seen: Map<string, string>;
@@ -179,8 +179,8 @@ export function noteResearch(r: Research, content: Block[]) {
         r.errors.push(String((b.content as { error_code?: string })?.error_code ?? "unknown"));
       }
     } else if (b.type === "code_execution_tool_result" || b.type === "bash_code_execution_tool_result") {
-      const c = b.content as { return_code?: number; stdout?: string; error_code?: string } | undefined;
-      if (c && c.return_code === 0 && !c.error_code) {
+      const c = b.content as { return_code?: number; stdout?: string; encrypted_stdout?: string; error_code?: string } | undefined;
+      if (c && c.return_code === 0 && !c.error_code && (c.stdout?.trim() || c.encrypted_stdout)) {
         r.codeOk++;
         if (c.stdout) r.text += `\n${c.stdout}`;
       }
@@ -191,11 +191,11 @@ export function noteResearch(r: Research, content: Block[]) {
 
 /**
  * Did Claude actually see evidence? Either a search returned results directly,
- * or searches ran inside dynamic-filtering code that finished cleanly. A run
- * with no searches at all counts as blind.
+ * or searches ran inside dynamic-filtering code that printed output, with no
+ * search failing or coming back empty. A run with no searches is blind.
  */
 export const hasEvidence = (r: Research, billedSearches: number) =>
-  r.ok > 0 || (billedSearches > 0 && r.codeOk > 0);
+  r.ok > 0 || (billedSearches > 0 && r.codeOk > 0 && r.errors.length === 0);
 
 /**
  * Keep only cited URLs that the searches really returned, titled from the

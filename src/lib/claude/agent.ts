@@ -150,7 +150,7 @@ export async function predictBet(b: BetBrief): Promise<Prediction> {
   }
   const keys = optionKeys(b.options.length);
   const { input, usage, research } = await run(
-    { model: PREDICT_MODEL, system: PREDICT_SYSTEM, effort: "medium", maxTokens: 4000, tool: predictTool(b.options.length) },
+    { model: PREDICT_MODEL, system: PREDICT_SYSTEM, effort: "medium", maxTokens: 16000, tool: predictTool(b.options.length) },
     renderBet(b),
   );
   const parsed = PredictionSchema.parse(input);
@@ -186,7 +186,7 @@ export async function resolveBet(b: BetBrief): Promise<Resolution> {
   const keys = optionKeys(b.options.length);
   // Resolving is a lookup, so it runs at low effort.
   const { input, usage, research } = await run(
-    { model: RESOLVE_MODEL, system: RESOLVE_SYSTEM, effort: "low", maxTokens: 3000, tool: resolveTool(b.options.length) },
+    { model: RESOLVE_MODEL, system: RESOLVE_SYSTEM, effort: "low", maxTokens: 16000, tool: resolveTool(b.options.length) },
     renderBet(b),
   );
   const parsed = ResolutionSchema.parse(input);

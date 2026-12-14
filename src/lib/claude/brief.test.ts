@@ -115,6 +115,16 @@ describe("research", () => {
     expect(groundSources(["https://kalshi.com/x"], r)).toEqual([{ title: "kalshi.com", url: "https://kalshi.com/x" }]);
   });
 
+  it("doesn't let filtering code paper over a failed search", () => {
+    const r = noteResearch(emptyResearch(), [
+      { type: "web_search_tool_result", content: { error_code: "unavailable" } },
+      { type: "code_execution_tool_result", content: { type: "code_execution_result", return_code: 0, stdout: "no results" } },
+    ]);
+    expect(hasEvidence(r, 1)).toBe(false);
+    const silent = noteResearch(emptyResearch(), [{ type: "code_execution_tool_result", content: { return_code: 0, stdout: "  " } }]);
+    expect(hasEvidence(silent, 1)).toBe(false);
+  });
+
   it("drops sources the searches never returned", () => {
     const r = noteResearch(emptyResearch(), [hit]);
     expect(groundSources(["https://made-up.example/x", "https://coinbase.com/btc", "https://coinbase.com/btc"], r)).toEqual([
