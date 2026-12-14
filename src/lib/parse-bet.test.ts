@@ -93,6 +93,26 @@ describe("parseBet: questions", () => {
   });
 });
 
+describe("parseBet: friends whose names are words", () => {
+  const ctx2 = { now, meId: "me", members: [{ id: "me", name: "Ryan" }, { id: "will", name: "Will Smith" }, { id: "may", name: "May Chen" }, { id: "mark", name: "Mark" }] };
+  it("doesn't tag Will on every Will question", () => {
+    const p = parseBet("Will BTC hit 120k Friday", ctx2);
+    expect(p.subjectId).toBeNull();
+    expect(p.isPublic).toBe(true);
+  });
+  it("doesn't tag May on a date", () => {
+    expect(parseBet("Will it snow by May 1", ctx2).subjectId).toBeNull();
+  });
+  it("doesn't tag Mark on the lowercase word", () => {
+    expect(parseBet("I bet you can't mark my words", ctx2).subjectId).not.toBe("mark");
+  });
+  it("still tags them when it's about them", () => {
+    expect(parseBet("Will Will finish the burrito", ctx2).subjectId).toBe("will");
+    expect(parseBet("May runs a marathon", ctx2).subjectId).toBe("may");
+    expect(parseBet("Mark is late tonight", ctx2).subjectId).toBe("mark");
+  });
+});
+
 describe("parseStake", () => {
   it("reads dollars and bucks", () => {
     expect(parseStake("$20").stake).toEqual({ mode: "money", cents: 2000 });

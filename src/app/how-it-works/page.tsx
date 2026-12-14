@@ -4,7 +4,7 @@ import { Logo } from "@/components/ui/logo";
 import { ClaudeGlyph } from "@/components/ui/avatar";
 import { APP_NAME } from "@/lib/brand";
 
-export const metadata = { title: "How it works", description: `The rules of ${APP_NAME}: payouts, judging, disputes and scoring.` };
+export const metadata = { title: "How it works", description: `The rules of ${APP_NAME}: payouts, judging, wrong calls and scoring.` };
 
 /** Worked yes/no examples for the payout rule: who bet what, and what the winner takes. */
 const PAYOUT_EXAMPLES: { bets: string; result: string; why: string }[] = [
@@ -38,7 +38,7 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
     title: "Payouts: nobody pays you more than you risked",
     body: (
       <>
-        When a bet settles, <b>each person who lost pays the winners at most what the winners risked</b>, and keeps the rest. The winners
+        When a bet is decided, <b>each person who lost pays the winners at most what the winners risked</b>, and keeps the rest. The winners
         split what&apos;s paid in proportion to their stakes. So the more people you beat, the more you win, but a tiny bet can&apos;t take
         a big pot. On multiple choice it&apos;s harder to be right, so each loser pays up to (options − 1)× instead: 2× with three options,
         3× with four. If nobody took the other side, everyone gets their stake back.
@@ -74,9 +74,9 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
     title: "Betting closes before the answer is knowable",
     body: (
       <>
-        Every bet has a close time and a result date. Positions can be changed or withdrawn until betting closes, then they lock. A judge
-        can call a bet early (say Sam does the pull-up in March) — that closes betting immediately. If betting closes with nobody to
-        bet against (Claude counts), the bet is called off: no call, no money, no score. A few hours before, the group gets a last
+        Every bet has a close time and a result date. You can switch sides or pull out until betting closes, then picks lock. A judge
+        can call a bet early (say Sam does the pull-up in March) — that closes betting immediately. If betting closes with nobody on
+        the other side (Claude counts), the bet is called off: no call, no money, no score. A few hours before, the group gets a last
         call, and the creator can give it more time.
       </>
     ),
@@ -86,19 +86,20 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
     title: "Judges call it, everyone can check",
     body: (
       <>
-        The judge is the creator, a neutral friend (who can&apos;t bet on it), or Claude for public events. After a call, participants have
-        24 hours to confirm or dispute. If everyone confirms, it settles right away; if no one disputes, it settles when the window ends.
+        The judge is the creator, a neutral friend (who can&apos;t bet on it), or Claude for real-world events. After the judge calls it,
+        everyone in the bet has 24 hours to tap <b>Fair call</b> or <b>Wrong call</b>. If everyone says fair, it&apos;s final right away;
+        if nobody objects, it&apos;s final when the 24 hours are up.
       </>
     ),
   },
   {
     icon: <Vote className="size-5" />,
-    title: "Disputes go to a vote",
+    title: "A wrong call goes to a vote",
     body: (
       <>
-        A dispute opens a 48-hour vote among participants (not the judge): uphold the call, or void the bet and refund everyone. A strict
-        majority ends it early. When time runs out, uphold needs more votes than void — ties void. The judge can also revise the call,
-        which restarts the review.
+        Tapping Wrong call starts a 48-hour vote among everyone in the bet (not the judge): <b>Keep the call</b>, or <b>Void it</b> and
+        refund everyone. If more than half of them vote the same way, it ends early. When time runs out, keeping the call needs more votes than
+        voiding it, and a tie voids. The judge can also change their call, which restarts the 24 hours.
       </>
     ),
   },
@@ -109,33 +110,34 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
       <>
         If a bet is about you (&ldquo;Will Sam do a pull-up?&rdquo;), you can&apos;t judge it. Whoever posts it picks which side you back,
         usually the one you control (&ldquo;Ryan backs No&rdquo; on &ldquo;Will Ryan gain weight?&rdquo;), and that pick counts like any other:
-        it&apos;s your commitment. If they let you pick either side, your pick is marked for everyone and doesn&apos;t count, since you can
-        sway the result. The creator can change your side until you&apos;ve bet.
+        it&apos;s your commitment. If they let you pick either side, everyone sees your pick and it doesn&apos;t count toward your score,
+        since you can sway the result. The creator can change your side until you&apos;ve bet.
       </>
     ),
   },
   {
     icon: <Target className="size-5" />,
-    title: "Scored like forecasters",
+    title: "Your score: being right, and how sure you were",
     body: (
       <>
-        Every pick carries your confidence, graded with the Brier score (the squared gap between your confidence and what happened). Your{" "}
-        <b>edge</b> is how much better that was than everyone else&apos;s on the same bet, Claude included. Calling a sure thing earns
-        nothing, because everyone else called it too; you score by knowing something the room didn&apos;t. Points only move between the
-        people on a bet, so nobody can farm them. Fewer than three rated calls is provisional.
+        Every pick says how sure you are. Sure and right scores big; sure and wrong costs big; a hedge moves you a little either way. The
+        slider shows both before you lock in. Your <b>Score</b> is how you did compared with everyone else on the same bets, Claude
+        included, so calling the obvious earns nothing: you score by seeing something the others didn&apos;t. Points only move between
+        the people on a bet, so nobody can farm them. Until you have three calls that count, you&apos;re marked <b>just started</b>.
+        (For the curious: each pick is graded with the Brier score, the squared gap between your confidence and what happened.)
       </>
     ),
   },
   {
     icon: <BadgeCheck className="size-5" />,
-    title: "Only rated bets count",
+    title: "Which bets count for score",
     body: (
       <>
-        A bet counts toward scores when at least two people forecast it and betting stayed open for an hour. If the judge also bet and
-        called it their own way, their side only counts once someone on another side confirms or a dispute vote upholds it; everyone
-        else&apos;s picks still count, because they had 24 hours to dispute. People who join an established group sit out of scoring for
-        their first week. Anything that doesn&apos;t count is <b>unrated</b>: the money still settles, it just doesn&apos;t touch
-        anyone&apos;s record. Open bets show a live &ldquo;Will this count?&rdquo; checklist, and settled ones show which it was, and why.
+        A bet <b>counts for score</b> when at least two people picked a side and betting stayed open for an hour. If the judge also bet
+        and called it their own way, their side only counts once someone on another side says Fair call or the vote keeps it; everyone
+        else&apos;s picks still count, because they had 24 hours to object. People who join an established group sit out of scoring for
+        their first week. Anything that doesn&apos;t count is <b>just for fun</b>: the money still pays out, it just doesn&apos;t touch
+        anyone&apos;s score. Open bets show a live &ldquo;Will this count?&rdquo; checklist, and finished ones show which it was, and why.
       </>
     ),
   },
@@ -144,8 +146,8 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
     title: "No real money moves here",
     body: (
       <>
-        {APP_NAME} is a scoreboard and IOU ledger. Money bets roll into each group&apos;s balance sheet, which works out the fewest payments
-        to settle up. Pay each other however you like; a payment counts once the receiver confirms it.
+        {APP_NAME} is a scoreboard and IOU ledger. Money bets roll into each group&apos;s tab, which works out who pays who in the fewest
+        payments. Pay each other however you like; a payment comes off the tab once the receiver taps <b>Got it</b>.
       </>
     ),
   },
@@ -200,10 +202,10 @@ export default function HowItWorks() {
             Claude at the <em>table</em>
           </h2>
           <p className="mt-3 text-[0.97rem] leading-relaxed text-muted">
-            On bets about public events, Claude researches the web and locks in a sealed pick when the bet is posted — revealed only
+            On bets about real-world events, Claude researches the web and locks in a sealed pick when the bet is posted — revealed only
             once betting closes, so nobody can copy it. It plays for bragging rights (never money) and shows up on the leaderboard, so
             you can see who actually beats the machine. It can also act as the oracle: when the bet comes due it looks up the result,
-            cites its sources, and makes the call — which you can dispute like any other.
+            cites its sources, and makes the call — which you can call wrong like any other.
           </p>
         </div>
       </section>

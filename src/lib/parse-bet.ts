@@ -237,6 +237,29 @@ function optionsOf(text: string): string[] {
   return opts.length >= 2 && opts.length <= 8 && uniq.length === opts.length && opts.every((o) => o.length <= 60) ? opts : [];
 }
 
+/** Names that are also everyday words: only a capitalised use counts ("mark my words" isn't Mark). */
+const WORDLIKE = new Set(["will", "may", "june", "april", "august", "mark", "bill", "grace", "hope", "joy", "rich", "pat", "sue", "art", "max", "rose", "faith", "dawn", "summer", "frank", "chase", "drew", "jack", "gene", "sky", "can", "don", "dick", "harry", "ray", "rob", "sunny"]);
+const MONTH_NAMES = new Set(["may", "june", "april", "august", "january", "march", "july"]);
+
+/**
+ * Whether the text is about this friend. Skips the times a name is really a word:
+ * "Will" opening a question ("Will BTC hit 120k"), a month before a date
+ * ("by May 1"), or a lowercase common word.
+ */
+function mentions(text: string, name: string): boolean {
+  const key = name.toLowerCase();
+  const re = new RegExp(`\\b${escapeRe(name)}(?:'s)?\\b`, "gi");
+  for (const m of text.matchAll(re)) {
+    const word = m[0];
+    const at = m.index ?? 0;
+    if (WORDLIKE.has(key) && word[0] !== word[0].toUpperCase()) continue;
+    if (at === 0 && QUESTION_START.test(word)) continue; // "Will …?" / "Can …?" / "Do …?"
+    if (MONTH_NAMES.has(key) && /^\s+\d/.test(text.slice(at + word.length))) continue; // "May 1"
+    return true;
+  }
+  return false;
+}
+
 export function parseBet(raw: string, ctx: ParseContext): ParsedBet {
   let text = raw.replace(/\s+/g, " ").trim();
 
@@ -254,7 +277,7 @@ export function parseBet(raw: string, ctx: ParseContext): ParsedBet {
   let who: string | null = null;
   for (const m of others) {
     const f = firstName(m.name);
-    if (f.length > 1 && new RegExp(`\\b${escapeRe(f)}(?:'s)?\\b`, "i").test(text)) {
+    if (f.length > 1 && mentions(text, f)) {
       subjectId = m.id;
       who = f;
       break;

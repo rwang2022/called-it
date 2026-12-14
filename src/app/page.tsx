@@ -59,7 +59,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           </h1>
           <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-soft">
             Bet your friends on anything — pull-ups, stock prices, elections, dares. {APP_NAME} keeps the
-            ledger, keeps the judging fair, and scores everyone like real forecasters. So you&apos;ll finally know
+            ledger, keeps the judging fair, and scores how right you were and how sure. So you&apos;ll finally know
             who actually sees the future.
           </p>
 
@@ -109,10 +109,10 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             5K, loser pays.&rdquo; As many people on each side as you like.
           </Feature>
           <Feature n={2} title="Fair by design">
-            Neutral judges, a 24-hour review window, and majority-vote disputes. Nobody bets against
+            Neutral judges, 24 hours to flag a wrong call, and a group vote if anyone does. Nobody bets against
             themselves, and terms lock once others join.
           </Feature>
-          <Feature n={3} title="Scored like forecasters">
+          <Feature n={3} title="Scored on how sure you were">
             Every pick says how sure you are, and you&apos;re scored on how right that was, broken down by
             category. Luck washes out; skill shows.
           </Feature>
@@ -122,11 +122,11 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           </Feature>
           <Feature n={5} title="An oracle for public facts" claude>
             Stock closes, election results, final scores. Claude looks up the outcome and makes the call,
-            with sources. You can still dispute it.
+            with sources. You can still call it wrong.
           </Feature>
           <Feature n={6} title="Settle up in one tap">
-            Money bets roll into a group ledger that works out the fewest payments. Receivers confirm, so
-            nobody fudges the books.
+            Money bets roll into a group tab that works out who pays who. Payments only come off once
+            the receiver taps Got it, so nobody fudges the books.
           </Feature>
         </ol>
         <div className="mt-24 flex flex-col items-center gap-4 text-center">

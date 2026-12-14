@@ -88,7 +88,7 @@ export default async function LedgerPage({ params }: { params: Promise<{ groupId
                     <div className="col-span-2 flex justify-end sm:col-span-1">
                       {youPay &&
                         (ledger.pending.some((p) => p.fromId === user.id && p.toId === t.to.id) ? (
-                          <span className="chip text-gold">Awaiting their confirmation</span>
+                          <span className="chip text-gold">Sent · waiting on them</span>
                         ) : (
                           <SettleButton groupId={groupId} counterpartyId={t.to.id} amountCents={t.amountCents} direction="paid" />
                         ))}
