@@ -1,13 +1,14 @@
 import "server-only";
 import { and, count, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "../db";
-import { bets, claudeRuns, positions, type Bet } from "../db/schema";
+import { bets, claudeRuns, groupMembers, positions, users, type Bet } from "../db/schema";
 import { newId } from "../ids";
 import { CLAUDE_ID } from "../engine/rules";
 import { categoryOf } from "../categories";
 import { logActivity } from "../data/activity";
 import { claudeWorkDue, optionsFor, proposeOutcome } from "../server/lifecycle";
 import { BlindRunError, claudeEnabled, predictBet, resolveBet, type BetBrief, type Usage } from "./agent";
+import { claudeMaySee, scrubBrief } from "./brief";
 import { withNotifications } from "../notify";
 import { sweepTimedNotices } from "../notify/events";
 
@@ -39,9 +40,14 @@ async function recordRun(bet: Bet, kind: "predict" | "resolve", ok: boolean, usa
   });
 }
 
+/** The public question only, with members' names and contact details scrubbed out. */
 async function brief(bet: Bet): Promise<BetBrief> {
-  const options = await optionsFor(bet.id);
-  return {
+  if (!claudeMaySee(bet)) throw new Error("Claude only sees bets about public events");
+  const [options, members] = await Promise.all([
+    optionsFor(bet.id),
+    db.select({ name: users.name }).from(groupMembers).innerJoin(users, eq(users.id, groupMembers.userId)).where(eq(groupMembers.groupId, bet.groupId)),
+  ]);
+  return scrubBrief({
     title: bet.title,
     description: bet.description,
     criteria: bet.criteria,
@@ -49,7 +55,7 @@ async function brief(bet: Bet): Promise<BetBrief> {
     closesAt: bet.closesAt,
     resolvesAt: bet.resolvesAt,
     options: options.map((o) => ({ id: o.id, label: o.label })),
-  };
+  }, members.map((m) => m.name));
 }
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -85,13 +91,23 @@ export async function runClaudePredict(betId: string) {
   if (!claudeEnabled()) return;
   const bet = await claim(betId, "predict");
   if (!bet) return;
+  if (!claudeMaySee(bet)) {
+    // Never send a private bet to Anthropic, however the job got queued.
+    await db.update(bets).set({ claudePredict: "failed", claudeNote: "Claude only plays on public events." }).where(eq(bets.id, betId));
+    return;
+  }
   if (!(await underDailyLimit(bet.groupId))) {
     await db.update(bets).set({ claudePredict: "pending" }).where(eq(bets.id, betId));
     return;
   }
   try {
-    const result = await predictBet(await brief(bet), { allowBlind: bet.claudeAttempts >= MAX_PREDICT_ATTEMPTS });
+    const result = await predictBet(await brief(bet));
     await recordRun(bet, "predict", true, result.usage);
+    if (result.verdict === "skip") {
+      // Research found nothing to go on, so Claude abstains rather than guess.
+      await db.update(bets).set({ claudePredict: "failed", claudeNote: result.reasoning.slice(0, 500) }).where(eq(bets.id, betId));
+      return;
+    }
     // Never let Claude pick after betting closes — it would have an information edge.
     const fresh = await db.select().from(bets).where(eq(bets.id, betId)).get();
     if (!fresh || fresh.status !== "open" || Date.now() >= fresh.closesAt.getTime()) {
@@ -116,9 +132,14 @@ export async function runClaudePredict(betId: string) {
   } catch (e) {
     console.error("Claude predict failed", betId, e);
     await recordRun(bet, "predict", false, usageOf(e), errMsg(e));
+    const giveUp = bet.claudeAttempts >= MAX_PREDICT_ATTEMPTS;
     await db
       .update(bets)
-      .set({ claudePredict: bet.claudeAttempts >= MAX_PREDICT_ATTEMPTS ? "failed" : "pending" })
+      .set({
+        claudePredict: giveUp ? "failed" : "pending",
+        // Out of retries with no research: sit out instead of guessing.
+        ...(giveUp && e instanceof BlindRunError ? { claudeNote: "its web searches kept failing, and it won't pick blind." } : {}),
+      })
       .where(eq(bets.id, betId));
   }
 }
@@ -132,6 +153,7 @@ async function resolveInner(betId: string, { force = false }: { force?: boolean 
   if (!claudeEnabled()) return { ok: false as const, reason: "Claude isn't configured on this server." };
   const pre = await db.select().from(bets).where(eq(bets.id, betId)).get();
   if (!pre || pre.judgeMode !== "claude" || pre.status !== "open") return { ok: false as const, reason: "Nothing to resolve." };
+  if (!claudeMaySee(pre)) return { ok: false as const, reason: "Claude only judges bets about public events." };
   if (Date.now() < pre.resolvesAt.getTime() && !force) return { ok: false as const, reason: "Not due yet." };
   if (force && pre.claudeResolve === "pending") {
     // A human nudge skips the 6-hour backoff, but not the claim.
