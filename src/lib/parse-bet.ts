@@ -44,10 +44,14 @@ const WEEKDAY_RE = "(sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MONTH_RE = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 const QUESTION_START = /^(will|won't|who|whose|which|what|when|where|how|does|do|did|is|are|was|were|can|could|should|would|has|have)\b/i;
-/** Words before a dollar figure that make it a price in the question, not the stake. */
-const PRICE_LEAD = /\b(hit|hits|above|below|over|under|reach|reaches|at|to|past|cross|crosses|break|breaks|close|closes|top|tops|than|cost|costs|for under|for over|least|most|exceed|exceeds|surpass|surpasses)\s*$|(?:>=?|<=?|=|≥|≤)\s*$/i;
-/** "$165 per share", "$4/gallon", "$90 a barrel": a price, not a stake. */
-const PRICE_TAIL = /^\s*(?:per\b|\/|a (?:share|barrel|gallon|ounce|coin|ticket)\b|each\b|or (?:more|higher|less|lower|above|below)\b)/i;
+/** Words that say the next amount is the stake: "for $20", "loser pays $15". */
+const STAKE_LEAD = /\b(?:for|bet|bets|stake|put|wager|pays?|owes?|loser pays|winner gets)\s*$/i;
+/**
+ * Words that take an amount as their object ("close above $200", "trades at $165",
+ * ">= $165"): an amount after one of these belongs to the question even at the end.
+ * Prepositions and comparisons are a small closed set, so this list can be complete.
+ */
+const TAKES_AMOUNT = /(?:\b(?:above|below|over|under|past|at|to|than|of|from|by|near|around|about|least|most|hit|hits|reach|reaches|cross|crosses|break|breaks|top|tops|close|closes|trade|trades|cost|costs|is|be|are|was|exceed|exceeds|surpass|surpasses|beat|beats)|[<>=≥≤~+-])\s*$/i;
 
 const endOfDay = (d: Date) => {
   const x = new Date(d);
@@ -157,23 +161,29 @@ export function parseWhen(text: string, now: number): Hit | null {
   return null;
 }
 
-/** Finds the stake: "$20", "20 bucks", "for a beer"/"bragging rights". Prices in the question are skipped. */
+/**
+ * Finds the stake: "$20", "20 bucks", "for a beer"/"bragging rights".
+ * An amount counts as the stake only when it plainly is one: a stake word just before
+ * it ("for $20"), or tagged on at the very end ("…by NYE $20"). Anything else is part of
+ * the question ("ANT >= $165 per share", "reaches $300 again") and stays in the title;
+ * a missed stake is one tap on the chip, a wrong one silently eats the question.
+ */
 export function parseStake(text: string): { stake: ParsedBet["stake"]; match: string | null } {
   const brag = text.match(/\b(?:for\s+)?(?:bragging rights|glory|fun|pride|no money|nothing)\b/i);
-  const dollars = [...text.matchAll(/(?:\b(?:for|bet|stake|put|wager)\s+)?\$\s?(\d{1,5}(?:\.\d{1,2})?)(k\b)?/gi)];
-  for (let i = dollars.length - 1; i >= 0; i--) {
-    const m = dollars[i];
-    if (m[2]) continue; // "$120k" is a price
+  const amounts = [
+    ...[...text.matchAll(/\$\s?(\d{1,5}(?:\.\d{1,2})?)(k\b)?/gi)].map((m) => ({ m, num: m[2] ? NaN : Number(m[1]) })),
+    ...[...text.matchAll(/\b(\d{1,5})\s*(?:bucks|dollars|usd)\b/gi)].map((m) => ({ m, num: Number(m[1]) })),
+  ].sort((x, y) => y.m.index! - x.m.index!);
+  for (const { m, num } of amounts) {
+    const cents = Math.round(num * 100);
+    if (!(cents >= 50 && cents <= MAX_STAKE_CENTS)) continue;
     const before = text.slice(0, m.index);
-    const after = text.slice(m.index + m[0].length);
-    if (!/^(for|bet|stake|put|wager)\b/i.test(m[0]) && (PRICE_LEAD.test(before) || PRICE_TAIL.test(after))) continue;
-    const cents = Math.round(Number(m[1]) * 100);
-    if (cents >= 50 && cents <= MAX_STAKE_CENTS) return { stake: { mode: "money", cents }, match: m[0] };
-  }
-  const bucks = text.match(/\b(?:for\s+)?(\d{1,5})\s*(?:bucks|dollars|usd)\b/i);
-  if (bucks) {
-    const cents = Number(bucks[1]) * 100;
-    if (cents >= 50 && cents <= MAX_STAKE_CENTS) return { stake: { mode: "money", cents }, match: bucks[0] };
+    const after = text.slice(m.index! + m[0].length);
+    const lead = before.match(STAKE_LEAD);
+    const atEnd = /^[\s.!?]*$/.test(after) && !TAKES_AMOUNT.test(before);
+    if (!lead && !atEnd) continue;
+    const match = lead && lead[0].trim().toLowerCase() === "for" ? before.slice(lead.index) + m[0] : m[0];
+    return { stake: { mode: "money", cents }, match };
   }
   if (brag) return { stake: { mode: "bragging" }, match: brag[0] };
   return { stake: null, match: null };

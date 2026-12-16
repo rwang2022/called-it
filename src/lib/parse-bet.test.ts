@@ -163,6 +163,12 @@ describe("parseStake", () => {
     expect(parseStake("gas at least $4/gallon").stake).toBeNull();
     expect(parseStake("oil $90 a barrel by June").stake).toBeNull();
     expect(parseStake("ANT >= $165 per share, $20").stake).toEqual({ mode: "money", cents: 2000 });
+    expect(parseStake("ANT trades $165+ by March").stake).toBeNull();
+    expect(parseStake("Tesla reaches $300 again").stake).toBeNull();
+    expect(parseStake("TSLA closes at $300").stake).toBeNull();
+    expect(parseStake("eggs cost 5 dollars by June").stake).toBeNull();
+    expect(parseStake("loser pays $15, Sam wins").stake).toEqual({ mode: "money", cents: 1500 });
+    expect(parseStake("BTC 150k by June, 20 bucks").stake).toEqual({ mode: "money", cents: 2000 });
   });
   it("reads bragging rights", () => {
     expect(parseStake("Sam wins for bragging rights").stake).toEqual({ mode: "bragging" });
