@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { canDeleteComment } from "@/lib/comments";
 import { db } from "../db";
 import { activity, betOptions, bets, commentMutes, comments, groupMembers, positions, reviews, type Outcome } from "../db/schema";
 import { newId } from "../ids";
@@ -441,6 +442,7 @@ export async function deleteComment(commentId: string) {
     const user = await actionUser();
     const c = await db.select().from(comments).where(eq(comments.id, commentId)).get();
     if (!c || c.userId !== user.id) fail("You can only delete your own comments.");
+    if (!canDeleteComment(c.createdAt.getTime(), Date.now())) fail("Comments can only be deleted within 12 hours of posting.");
     await db.delete(comments).where(eq(comments.id, commentId));
     refresh();
   });

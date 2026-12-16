@@ -12,6 +12,7 @@ import { housekeeping } from "@/lib/server/housekeeping";
 import { claudeEnabled } from "@/lib/claude/agent";
 import { viewerTimeZone } from "@/lib/tz";
 import { firstName, formatDateTime, money, pct, relativeTime, signedMoney } from "@/lib/format";
+import { canDeleteComment } from "@/lib/comments";
 import { Avatar } from "@/components/ui/avatar";
 import { ClaudeGlyph } from "@/components/ui/avatar";
 import { CategoryPicker } from "@/components/bet/category-picker";
@@ -1158,7 +1159,7 @@ function Comments({
                 </p>
                 <p className="mt-0.5 whitespace-pre-line break-words text-[0.95rem] leading-relaxed">{linkify(c.body)}</p>
               </div>
-              {c.user.id === viewerId && <DeleteCommentButton id={c.id} />}
+              {c.user.id === viewerId && canDeleteComment(c.createdAt, now) && <DeleteCommentButton id={c.id} />}
             </li>
           ))}
         </ul>
