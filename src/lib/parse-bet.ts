@@ -45,7 +45,9 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 const MONTH_RE = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 const QUESTION_START = /^(will|won't|who|whose|which|what|when|where|how|does|do|did|is|are|was|were|can|could|should|would|has|have)\b/i;
 /** Words before a dollar figure that make it a price in the question, not the stake. */
-const PRICE_LEAD = /\b(hit|hits|above|below|over|under|reach|reaches|at|to|past|cross|crosses|break|breaks|close|closes|top|tops|than|cost|costs|for under|for over)\s*$/i;
+const PRICE_LEAD = /\b(hit|hits|above|below|over|under|reach|reaches|at|to|past|cross|crosses|break|breaks|close|closes|top|tops|than|cost|costs|for under|for over|least|most|exceed|exceeds|surpass|surpasses)\s*$|(?:>=?|<=?|=|≥|≤)\s*$/i;
+/** "$165 per share", "$4/gallon", "$90 a barrel": a price, not a stake. */
+const PRICE_TAIL = /^\s*(?:per\b|\/|a (?:share|barrel|gallon|ounce|coin|ticket)\b|each\b|or (?:more|higher|less|lower|above|below)\b)/i;
 
 const endOfDay = (d: Date) => {
   const x = new Date(d);
@@ -163,7 +165,8 @@ export function parseStake(text: string): { stake: ParsedBet["stake"]; match: st
     const m = dollars[i];
     if (m[2]) continue; // "$120k" is a price
     const before = text.slice(0, m.index);
-    if (!/^(for|bet|stake|put|wager)\b/i.test(m[0]) && PRICE_LEAD.test(before)) continue;
+    const after = text.slice(m.index + m[0].length);
+    if (!/^(for|bet|stake|put|wager)\b/i.test(m[0]) && (PRICE_LEAD.test(before) || PRICE_TAIL.test(after))) continue;
     const cents = Math.round(Number(m[1]) * 100);
     if (cents >= 50 && cents <= MAX_STAKE_CENTS) return { stake: { mode: "money", cents }, match: m[0] };
   }

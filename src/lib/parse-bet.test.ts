@@ -158,6 +158,11 @@ describe("parseStake", () => {
     expect(parseStake("Will NVDA close above $200").stake).toBeNull();
     expect(parseStake("BTC hits $120k").stake).toBeNull();
     expect(parseStake("NVDA over $200 by Friday $20").stake).toEqual({ mode: "money", cents: 2000 });
+    expect(parseStake("ANT >= $165 per share by March 31, 2027").stake).toBeNull();
+    expect(parseStake("ANT ≥ $165 by March").stake).toBeNull();
+    expect(parseStake("gas at least $4/gallon").stake).toBeNull();
+    expect(parseStake("oil $90 a barrel by June").stake).toBeNull();
+    expect(parseStake("ANT >= $165 per share, $20").stake).toEqual({ mode: "money", cents: 2000 });
   });
   it("reads bragging rights", () => {
     expect(parseStake("Sam wins for bragging rights").stake).toEqual({ mode: "bragging" });
