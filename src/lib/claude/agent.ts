@@ -9,6 +9,7 @@ import {
   RESOLVE_SYSTEM,
   SKIP,
   VOID,
+  blindReason,
   emptyResearch,
   groundSources,
   hasEvidence,
@@ -17,6 +18,7 @@ import {
   predictTool,
   renderBet,
   resolveTool,
+  searchPending,
   webSearchTool,
   type BetBrief,
   type Research,
@@ -53,9 +55,13 @@ export type Usage = { inputTokens: number; cachedInputTokens: number; outputToke
 
 /** Claude's research came back empty or failed, so it must not answer. The job retries, then sits out. */
 export class BlindRunError extends Error {
+  /** Player-facing: finishes "Claude sat this one out: …". */
+  readonly reason: string;
   constructor(public usage: Usage) {
-    const why = usage.searchErrors.length ? `search failed (${[...new Set(usage.searchErrors)].join(", ")})` : "no search results";
-    super(`Research failed: ${why}, so Claude did not answer`);
+    const reason = blindReason(usage.searchErrors, usage.searches);
+    const codes = usage.searchErrors.length ? ` (${[...new Set(usage.searchErrors)].join(", ")})` : "";
+    super(`Research failed: ${reason}${codes}, so Claude did not answer`);
+    this.reason = reason;
   }
 }
 
@@ -78,10 +84,12 @@ type Job = { model: string; system: string; effort: "low" | "medium"; maxTokens:
 const fallbackParams = (model: string) =>
   model.includes("haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"] as Anthropic.Beta.AnthropicBeta[], fallbacks: "default" as const };
 
+const MAX_TURNS = 4;
+
 /**
  * One research-then-answer exchange. Usually a single request: searches run
- * server-side inside it. Extra turns (pause_turn, a nudge if Claude forgets to
- * answer) re-read the history from the prompt cache instead of paying for it again.
+ * server-side inside it. Extra turns (pause_turn, an answer given before the
+ * research, a nudge if Claude forgets to answer) re-read the history from the prompt cache instead of paying for it again.
  */
 async function run(job: Job, prompt: string) {
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
@@ -89,7 +97,7 @@ async function run(job: Job, prompt: string) {
   const research: Research = emptyResearch();
   let container: string | undefined;
 
-  for (let turn = 0; turn < 3; turn++) {
+  for (let turn = 0; turn < MAX_TURNS; turn++) {
     const res = await client().beta.messages.create({
       model: job.model,
       max_tokens: job.maxTokens,
@@ -116,6 +124,27 @@ async function run(job: Job, prompt: string) {
     );
     if (call) {
       if (res.stop_reason === "max_tokens") throw new Error("Response was cut off");
+      const pending = searchPending(res.content);
+      const unsearched = usage.searches === 0 && research.errors.length === 0 && research.ok === 0;
+      if ((pending || unsearched) && turn < MAX_TURNS - 1) {
+        // Answered before the research was in. Turn the answer down; a held-back search runs
+        // on the next request, which must carry tool_results only.
+        messages.push({ role: "assistant", content: res.content });
+        messages.push({
+          role: "user",
+          content: res.content
+            .filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use")
+            .map((b) => ({
+              type: "tool_result" as const,
+              tool_use_id: b.id,
+              is_error: true,
+              content: pending
+                ? "Not recorded: your search hadn't finished. Read its results, then call answer again."
+                : "Not recorded: you haven't searched yet. Search first, then call answer again.",
+            })),
+        });
+        continue;
+      }
       // Zero blind answers: no evidence, no answer, whatever Claude says.
       if (!hasEvidence(research, usage.searches)) throw new BlindRunError(usage);
       return { input: call.input, usage, research };

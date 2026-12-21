@@ -137,8 +137,10 @@ export async function runClaudePredict(betId: string) {
       .update(bets)
       .set({
         claudePredict: giveUp ? "failed" : "pending",
-        // Out of retries with no research: sit out instead of guessing.
-        ...(giveUp && e instanceof BlindRunError ? { claudeNote: "its web searches kept failing, and it won't pick blind." } : {}),
+        // Out of retries: sit out instead of guessing, and say what went wrong on the last try.
+        ...(giveUp
+          ? { claudeNote: e instanceof BlindRunError ? `${e.reason}, and it won't pick blind.` : "a technical error got in the way." }
+          : {}),
       })
       .where(eq(bets.id, betId));
   }

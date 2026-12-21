@@ -75,7 +75,7 @@ describe("prompt shape", () => {
   it("offers a skip and caps searches", () => {
     expect(predictTool(2).input_schema.properties.pick.enum).toEqual(["A", "B", SKIP]);
     expect(resolveTool(3).input_schema.properties.verdict.enum).toEqual(["A", "B", "C", "VOID", "NOT_YET"]);
-    expect(webSearchTool.max_uses).toBeLessThanOrEqual(2);
+    expect(webSearchTool.max_uses).toBeLessThanOrEqual(4);
     expect(optionKeys(28).slice(25)).toEqual(["Z", "O27", "O28"]);
   });
 
