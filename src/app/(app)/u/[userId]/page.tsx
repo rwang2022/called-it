@@ -95,7 +95,10 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           const over = filled.reduce((a, b) => a + (b.predicted - b.actual) * b.n, 0) / Math.max(1, s.n);
           const who = isMe ? "you" : isBot ? "Claude" : firstName(target.name);
           // A handful of calls can't tell confidence from luck; say so instead of handing out a verdict.
-          if (s.n < 10) return `Early days: ${s.n} calls so far. The read gets real around 10.`;
+          if (s.n < 10) {
+            const sure = Math.round((filled.reduce((a, b) => a + b.predicted * b.n, 0) / s.n) * 100);
+            return `On average ${isMe ? "you were" : `${who} was`} ${sure}% sure and right ${Math.round(s.winRate * 100)}% of the time. Only ${s.n} calls so far, so it could be luck.`;
+          }
           if (Math.abs(over) < 0.06) return `Honest confidence: when ${who} ${isMe ? "say" : "says"} 70%, it happens about 70% of the time.`;
           return over > 0
             ? `Too sure, by about ${Math.round(over * 100)} points. ${isMe ? "Your sure things aren't as sure as you think." : "Their sure things come true less often than they say."}`
@@ -187,7 +190,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             <h2 className="mb-1 text-lg font-semibold">How sure vs how right</h2>
             <p className="mb-4 text-sm text-muted">{calibrationRead}</p>
             <CalibrationChart buckets={s.calibration} />
-            <p className="hint mt-3">Each dot groups calls by stated confidence. Above the line: underconfident. Below: overconfident.</p>
+            <p className="hint mt-3">Bar stops short of the mark: too sure. Bar goes past it: not sure enough.</p>
           </section>
           <section className="surface p-5 sm:p-6">
             <h2 className="mb-1 text-lg font-semibold">

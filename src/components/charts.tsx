@@ -49,103 +49,90 @@ function Tooltip({ tip, width }: { tip: Tip; width: number }) {
   );
 }
 
-/* ───────── Calibration: predicted confidence vs. how often it happened ───────── */
+/* ───────── Calibration: how sure they said vs. how often they were right ───────── */
 
 export type Bucket = { lo: number; hi: number; n: number; predicted: number; actual: number };
 
-export function CalibrationChart({ buckets }: { buckets: Bucket[] }) {
-  const box = useRef<HTMLDivElement>(null);
-  // Coordinates follow the real pixel width so text stays 10px at any size.
-  const W = Math.round(useWidth(box, 320));
-  const H = Math.round(Math.min(280, Math.max(200, W * 0.62)));
-  const pad = { l: 40, r: 14, t: 12, b: 30 };
-  const iw = W - pad.l - pad.r;
-  const ih = H - pad.t - pad.b;
-  const x = (p: number) => pad.l + p * iw;
-  const y = (p: number) => pad.t + (1 - p) * ih;
-  const pts = buckets.filter((b) => b.n > 0);
-  const [tip, setTip] = useState<Tip>(null);
-  const width = W;
-  const scale = () => 1;
+/** Below this many calls a row shows its count but no verdict: it's mostly luck. */
+const VERDICT_MIN = 5;
+const ROW = "grid grid-cols-[4.5rem_1fr_3.25rem] items-center gap-x-3";
 
+/**
+ * One row per confidence level. The bar is how often those picks were right, the
+ * mark is how sure they said they were; the gap between them is the whole story.
+ * Every value is printed in the row, so there's nothing to hover for.
+ */
+export function CalibrationChart({ buckets }: { buckets: Bucket[] }) {
+  const rows = buckets.filter((b) => b.n > 0);
   return (
-    <div ref={box} className="relative" onPointerLeave={() => setTip(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Calibration chart: predicted confidence versus actual hit rate">
-        {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-          <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={GRID} />
-            <text x={pad.l - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize="10" fill={INK_MUTED} className="num">
-              {t * 100}%
-            </text>
-          </g>
-        ))}
-        {[0, 0.5, 1].map((t) => (
-          <text key={t} x={x(t)} y={H - 10} textAnchor="middle" fontSize="10" fill={INK_MUTED} className="num">
-            {t * 100}%
-          </text>
-        ))}
-        <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke={AXIS} />
-        {/* perfect calibration reference */}
-        <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke="color-mix(in oklab, var(--color-edge) 24%, transparent)" strokeWidth={1} />
-        <text x={x(0.97)} y={y(0.97) + 14} textAnchor="end" fontSize="10" fill={INK_MUTED}>
-          perfectly calibrated
-        </text>
-        {pts.length > 1 && (
-          <polyline
-            points={pts.map((b) => `${x(b.predicted)},${y(b.actual)}`).join(" ")}
-            fill="none"
-            stroke={SERIES}
-            strokeWidth={2}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        )}
-        {pts.map((b) => {
-          const r = Math.min(9, 4 + Math.sqrt(b.n));
-          const cx = x(b.predicted);
-          const cy = y(b.actual);
-          const show = () => {
-            const s = scale();
-            setTip({
-              x: cx * s,
-              y: cy * s,
-              lines: [
-                [`${Math.round(b.actual * 100)}%`, `came true`],
-                [`${Math.round(b.predicted * 100)}%`, `avg confidence`],
-                [`${b.n}`, b.n === 1 ? "call" : "calls"],
-              ],
-            });
-          };
-          return (
-            <g key={b.lo} tabIndex={0} onPointerEnter={show} onFocus={show} onBlur={() => setTip(null)} className="cursor-default outline-none">
-              <circle cx={cx} cy={cy} r={Math.max(12, r + 6)} fill="transparent" />
-              <circle cx={cx} cy={cy} r={r} fill={SERIES} stroke={SURFACE} strokeWidth={2} />
-            </g>
-          );
-        })}
-      </svg>
-      <Tooltip tip={tip} width={width} />
-      <table className="sr-only">
-        <caption>How often picks came true at each level of confidence</caption>
-        <thead>
-          <tr>
-            <th>Confidence</th>
-            <th>Calls</th>
-            <th>Came true</th>
-          </tr>
-        </thead>
-        <tbody>
-          {buckets.map((b) => (
-            <tr key={b.lo}>
-              <td>
-                {b.lo}–{b.hi}%
-              </td>
-              <td>{b.n}</td>
-              <td>{b.n ? `${Math.round(b.actual * 100)}%` : "—"}</td>
+    <div className="relative">
+      <div aria-hidden>
+        <div className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
+          <span className="flex items-center gap-2">
+            <span className="h-2.5 w-5 rounded-r-[4px]" style={{ background: SERIES }} /> How often right
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="h-4 w-[3px] rounded-full bg-fg" /> How sure
+          </span>
+        </div>
+        <div className="space-y-4">
+          {rows.map((b) => {
+            const gap = b.actual - b.predicted;
+            const verdict = b.n < VERDICT_MIN ? null : Math.abs(gap) < 0.1 ? "On target" : gap < 0 ? "Too sure" : "Not sure enough";
+            return (
+              <div key={b.lo} className={ROW}>
+                <span className="text-sm text-soft">
+                  <span className="num">{Math.round(b.predicted * 100)}%</span> sure
+                </span>
+                <span className="relative h-3 rounded-r-[4px] bg-edge/[0.05]">
+                  <span
+                    className="absolute inset-y-0 left-0 origin-left animate-grow rounded-r-[4px]"
+                    style={{ width: `${b.actual * 100}%`, background: SERIES }}
+                  />
+                  <span
+                    className="absolute -inset-y-1 w-[3px] -translate-x-1/2 rounded-full bg-fg"
+                    style={{ left: `${b.predicted * 100}%`, boxShadow: `0 0 0 2px ${SURFACE}` }}
+                  />
+                </span>
+                <span className="num whitespace-nowrap text-right text-sm text-fg">
+                  {Math.round(b.actual * b.n)} of {b.n}
+                </span>
+                {verdict && <span className="col-start-2 mt-1 text-xs text-muted">{verdict}</span>}
+              </div>
+            );
+          })}
+        </div>
+        <div className={`${ROW} mt-2`}>
+          <span />
+          <span className="num flex justify-between text-[0.625rem] text-muted">
+            <span>0%</span>
+            <span>50%</span>
+            <span>100%</span>
+          </span>
+        </div>
+      </div>
+      {/* Wrapped: a table ignores sr-only's 1px width and would widen the page on phones. */}
+      <div className="sr-only">
+        <table>
+          <caption>How often picks were right at each level of confidence</caption>
+          <thead>
+            <tr>
+              <th>How sure</th>
+              <th>Calls</th>
+              <th>How often right</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((b) => (
+              <tr key={b.lo}>
+                <td>{Math.round(b.predicted * 100)}%</td>
+                <td>{b.n}</td>
+                <td>{Math.round(b.actual * 100)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
