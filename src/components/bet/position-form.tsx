@@ -1,12 +1,12 @@
 "use client";
 
-import { computePayouts } from "@/lib/engine/payout";
 import { brier } from "@/lib/engine/scoring";
 import { MAX_STAKE, MIN_STAKE, minConfidence } from "@/lib/engine/rules";
 import { useEffect, useMemo, useOptimistic, useRef, useState } from "react";
 import { Check, Lock, LogOut } from "lucide-react";
 import { takePosition, withdrawPosition } from "@/lib/actions/bets";
 import { money, parseDollars, signedMoney } from "@/lib/format";
+import { MORE_SIDES, PAYOUT_RULES, payoutStory, type Stake } from "@/lib/payout-rules";
 import { useAction } from "../ui/use-action";
 import { useShake } from "../ui/use-shake";
 import { ConfirmButton } from "../ui/confirm-button";
@@ -20,7 +20,9 @@ export type PositionFormBet = {
   stakeMode: "money" | "bragging";
   stakeCents: number;
   customStakes: boolean;
-  options: { id: string; label: string; pool: number; count: number; stakes: number[] }[];
+  options: { id: string; label: string; pool: number; count: number }[];
+  /** Everyone else's money on this bet, for "who gets what". */
+  others: Stake[];
   subjectIsViewer: boolean;
   /** Option index the subject must back; null = either side (unscored). */
   subjectSide: number | null;
@@ -63,35 +65,11 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
   const amount = !money_ ? 0 : bet.customStakes ? (parseDollars(amountText) ?? 0) : bet.stakeCents;
   const minConf = minConfidence(bet.kind, bet.options.length);
 
-  // Everyone else's stakes per option, with my current position taken out.
-  const othersStakes = useMemo(
-    () =>
-      bet.options.map((o) => {
-        const s = [...o.stakes];
-        if (bet.mine && bet.mine.optionId === o.id) {
-          const i = s.indexOf(bet.mine.amountCents);
-          if (i >= 0) s.splice(i, 1);
-        }
-        return { id: o.id, stakes: s };
-      }),
-    [bet.options, bet.mine],
+  // Who gets what if this pick is right or wrong, at everyone's current stakes.
+  const story = useMemo(
+    () => (money_ && bet.kind !== "challenge" && optionId ? payoutStory(bet.kind, bet.others, { optionId, amountCents: amount }) : null),
+    [money_, bet.kind, bet.others, optionId, amount],
   );
-
-  // What this pick would win or lose at current stakes, from the same function
-  // that settles the bet, so the preview can't disagree with the payout.
-  const netIf = useMemo(() => {
-    if (!money_ || bet.kind === "challenge" || !optionId || amount <= 0) return null;
-    const others = othersStakes.flatMap((o) => o.stakes.map((s, i) => ({ id: `${o.id}:${i}`, userId: "", optionId: o.id, amountCents: s, createdAt: 0 })));
-    const all = [...others, { id: "me", userId: "", optionId, amountCents: amount, createdAt: 1 }];
-    return (winner: string) =>
-      computePayouts(bet.kind, all, { type: "option", optionId: winner }).find((r) => r.positionId === "me")!.netCents;
-  }, [money_, bet.kind, othersStakes, optionId, amount]);
-  const estimate = netIf && optionId ? netIf(optionId) : null;
-
-  // Yes/no: how much of your stake the other side has matched (the most you can lose).
-  // The rest comes back to you whatever happens, unless more people take the other side.
-  const otherSide = bet.kind === "binary" ? bet.options.find((o) => o.id !== optionId) : undefined;
-  const matched = netIf && otherSide ? Math.max(0, -netIf(otherSide.id)) : null;
 
   const sideDone = bet.kind === "challenge" ? task.trim().length > 0 : Boolean(optionId);
   const stakeDone = !money_ || !bet.customStakes || bet.kind === "challenge" || (amount >= MIN_STAKE && amount <= MAX_STAKE);
@@ -258,35 +236,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
             Stake <span className="num text-fg">{money(bet.stakeCents)}</span> · whoever fails pays whoever succeeds.
           </p>
         ) : (
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted">
-                You risk <span className="num text-fg">{money(matched ?? amount)}</span>
-              </span>
-              <span className="text-muted">
-                Win est.{" "}
-                <span className="num font-semibold text-yes">{estimate === null ? "—" : estimate === 0 ? "$0 (no takers yet)" : signedMoney(estimate)}</span>
-              </span>
-            </div>
-            {matched !== null && matched < amount && (
-              <div className="space-y-1.5">
-                <div className="flex h-2 overflow-hidden rounded-full bg-edge/[0.06]" aria-hidden>
-                  <div className="h-full bg-yes" style={{ width: `${(matched / amount) * 100}%` }} />
-                  <div className="h-full flex-1 bg-[repeating-linear-gradient(135deg,rgb(255_255_255/.12)_0_6px,transparent_6px_12px)]" />
-                </div>
-                <p className="text-xs leading-snug text-muted">
-                  {matched === 0 ? (
-                    <>Nobody&apos;s on the other side yet. If nobody joins, everyone gets their stake back.</>
-                  ) : (
-                    <>
-                      Only <span className="num text-fg">{money(matched)}</span> of your {money(amount)} is matched by the other side. The other{" "}
-                      {money(amount - matched)} comes back to you either way, unless more people take the other side.
-                    </>
-                  )}
-                </p>
-              </div>
-            )}
-          </div>
+          <WhoGetsWhat story={story} kind={bet.kind} options={bet.options} optionId={optionId} amount={amount} />
         )}
       </div>
       )}
@@ -331,14 +281,6 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
           </ConfirmButton>
         )}
       </div>
-      {money_ && bet.customStakes && bet.kind !== "challenge" && (
-        <p className="hint text-center">
-          {bet.kind === "binary" ? "Nobody pays you more than you risked" : "A small bet can only win a small amount"}, but the more people you beat, the more you win.{" "}
-          <a href="/how-it-works#payouts" className="underline underline-offset-2 hover:text-fg">
-            Examples
-          </a>
-        </p>
-      )}
     </div>
   );
 }
@@ -385,6 +327,78 @@ function ScoreStakes({ confidence, fill }: { confidence: number; fill: string })
         </span>{" "}
         Score points, not money. Bolder calls swing harder both ways.
       </p>
+    </div>
+  );
+}
+
+/**
+ * The bet in plain words before you lock it in: what happens, to whom, each way
+ * it can go. The three rules behind it are one tap away.
+ */
+function WhoGetsWhat({
+  story,
+  kind,
+  options,
+  optionId,
+  amount,
+}: {
+  story: ReturnType<typeof payoutStory>;
+  kind: PositionFormBet["kind"];
+  options: PositionFormBet["options"];
+  optionId: string | null;
+  amount: number;
+}) {
+  const other = kind === "binary" ? options.find((o) => o.id !== optionId) : undefined;
+  return (
+    <div>
+      {!optionId || amount <= 0 ? (
+        <p className="text-muted">Pick a side and an amount to see who gets what.</p>
+      ) : !story ? (
+        <p className="text-muted">
+          Nobody&apos;s against you yet. If it stays that way, you keep your <span className="num text-fg">{money(amount)}</span>.
+        </p>
+      ) : (
+        <div className="space-y-3" aria-live="polite">
+          <Way when={<>If <b>{options.find((o) => o.id === optionId)?.label}</b> wins</>} net={signedMoney(story.win.net)} tone="text-yes" text={story.win.text} />
+          <Way
+            when={other ? <>If <b>{other.label}</b> wins</> : <>If you&rsquo;re wrong</>}
+            net={`${story.lose.upTo ? "up to " : ""}${signedMoney(story.lose.net)}`}
+            tone="text-no"
+            text={story.lose.text}
+          />
+          <p className="text-xs text-faint">With everyone&apos;s bets as they are now. It changes as people join.</p>
+        </div>
+      )}
+      <details className="group mt-3 border-t border-edge/[0.07] pt-3">
+        <summary className="cursor-pointer text-xs font-semibold text-muted hover:text-fg">How payouts work</summary>
+        <ol className="mt-2.5 list-decimal space-y-1.5 pl-4 text-xs leading-snug text-muted marker:text-gold">
+          {PAYOUT_RULES.map((r) => (
+            <li key={r.rule}>
+              <b className="font-semibold text-soft">{r.rule}</b> {r.more}
+            </li>
+          ))}
+        </ol>
+        {kind === "multi" && (
+          <p className="mt-2 text-xs leading-snug text-muted">
+            <b className="font-semibold text-soft">More than two sides?</b> {MORE_SIDES}
+          </p>
+        )}
+        <a href="/how-it-works#payouts" className="mt-2.5 inline-block text-xs text-muted underline underline-offset-2 hover:text-fg">
+          See examples
+        </a>
+      </details>
+    </div>
+  );
+}
+
+function Way({ when, net, tone, text }: { when: React.ReactNode; net: string; tone: string; text: string }) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-soft [&_b]:font-semibold [&_b]:text-fg">{when}</span>
+        <span className={`num shrink-0 text-base font-semibold ${tone}`}>{net}</span>
+      </div>
+      <p className="mt-0.5 text-[0.82rem] leading-snug text-muted">{text}</p>
     </div>
   );
 }

@@ -175,8 +175,6 @@ export function poolStats(
       share: total > 0 ? pool / total : backers.length / Math.max(1, positions.length),
       /** Gross return per $1 at risk (includes that $1, after the per-person cap). null when nobody is on it yet. */
       multiplier: pool > 0 ? 1 + (risked > 0 ? paid / risked : 0) : null,
-      /** Each backer's stake on this option, for "what if I join" estimates. */
-      stakes: backers.map((p) => p.amountCents),
     };
   });
 }

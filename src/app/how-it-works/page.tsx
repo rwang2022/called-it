@@ -3,7 +3,7 @@ import { BadgeCheck, Ban, Gavel, Lock, Scale, Swords, Target, Vote, Wallet } fro
 import { Logo } from "@/components/ui/logo";
 import { ClaudeGlyph } from "@/components/ui/avatar";
 import { APP_NAME } from "@/lib/brand";
-import { PAYOUT_RULES } from "@/lib/payout-rules";
+import { MORE_SIDES, PAYOUT_RULES } from "@/lib/payout-rules";
 
 export const metadata = { title: "How it works", description: `The rules of ${APP_NAME}: payouts, judging, wrong calls and scoring.` };
 
@@ -17,7 +17,7 @@ const EXAMPLES: { bets: string; result: string; why?: string }[][] = [
   ],
   [
     { bets: "Your $10 and a friend's $10 beat someone's $10", result: "+$5", why: "There's $10 to win and two of you to share it." },
-    { bets: "Your $10 and Ben's $30 beat someone's $40", result: "+$10", why: "Ben risked three times as much, so he gets $30." },
+    { bets: "Your $10 and Ben's $30 beat someone's $40", result: "+$10", why: "Ben risked three times as much, so $30 of it goes to Ben." },
     { bets: "Your $10 and Ben's $90 beat someone's $10", result: "+$5", why: "Against $10, Ben could only have lost $10, the same as you. So it's an even split." },
   ],
 ];
@@ -51,8 +51,7 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
           ))}
         </ol>
         <p className="mt-6 text-[0.97rem] leading-relaxed text-muted [&_b]:font-semibold [&_b]:text-fg">
-          <b>More than two sides?</b> Being right is harder, so each person you beat pays up to 2× what you risked with three sides, 3×
-          with four. Only options someone bet on count. <b>Nobody on the other side, or nobody right?</b> Everyone keeps their money.
+          <b>More than two sides?</b> {MORE_SIDES} <b>Nobody on the other side, or nobody right?</b> Everyone keeps their money.
         </p>
       </>
     ),

@@ -472,7 +472,6 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
   const money_ = bet.stakeMode === "money";
   // Payout odds only mean something while people can still get in.
   const odds = money_ && bet.phase === "open";
-  const sides = bet.options.filter((o) => o.pool > 0).length;
   return (
     <section className="surface p-5 sm:p-6">
       <div className="mb-5 flex items-baseline justify-between gap-3">
@@ -547,10 +546,9 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
       </div>
       {odds && (
         <p className="hint mt-4">
-          Losers pay winners, but never more than the winners risked{sides > 2 ? ` × ${sides - 1}, since ${sides} options have bets` : ""}. The × is what
-          $1 on that side would pay back right now.{" "}
+          The × is what each $1 at risk on that side would pay back right now.{" "}
           <a href="/how-it-works#payouts" className="underline underline-offset-2 hover:text-fg">
-            See examples
+            How payouts work
           </a>
         </p>
       )}
@@ -1047,7 +1045,10 @@ function ActionPanel({
             stakeMode: bet.stakeMode,
             stakeCents: bet.stakeCents,
             customStakes: bet.customStakes,
-            options: bet.options.map((o) => ({ id: o.id, label: o.label, pool: o.pool, count: o.count, stakes: o.stakes })),
+            options: bet.options.map((o) => ({ id: o.id, label: o.label, pool: o.pool, count: o.count })),
+            others: bet.positions
+              .filter((p) => p.user.id !== userId && !p.user.isBot && p.optionId)
+              .map((p) => ({ name: firstName(p.user.name), optionId: p.optionId!, amountCents: p.amountCents })),
             subjectIsViewer: bet.subject?.id === userId,
             subjectSide: bet.subjectSide,
             opponentTaskSuggestion: bet.challengeOpponent?.id === userId ? bet.challengeOpponentTask : null,

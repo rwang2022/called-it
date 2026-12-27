@@ -420,7 +420,7 @@ export function BetForm({ me, groups, initialGroupId, claudeOn, draft }: { me: M
               <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="How much people put in">
                 {(
                   [
-                    [true, "Bet what you like", "Small bets win small amounts."],
+                    [true, "Bet what you like", "What you risk sets what you can win."],
                     [false, "Same for everyone", "Everyone puts in this amount."],
                   ] as const
                 ).map(([v, t, sub]) => (
