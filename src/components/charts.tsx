@@ -53,64 +53,100 @@ function Tooltip({ tip, width }: { tip: Tip; width: number }) {
 
 export type Bucket = { lo: number; hi: number; n: number; predicted: number; actual: number };
 
-/** Below this many calls a row shows its count but no verdict: it's mostly luck. */
-const VERDICT_MIN = 5;
-const ROW = "grid grid-cols-[4.5rem_1fr_3.25rem] items-center gap-x-3";
-
 /**
- * One row per confidence level. The bar is how often those picks were right, the
- * mark is how sure they said they were; the gap between them is the whole story.
- * Every value is printed in the row, so there's nothing to hover for.
+ * One dot per confidence level against the "spot on" diagonal. A stem ties each
+ * dot to where it should have been, so the gap is what you see; dots are never
+ * joined to each other, because that zigzag looks like a trend and isn't one.
  */
 export function CalibrationChart({ buckets }: { buckets: Bucket[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<Tip>(null);
+  // Coordinates follow the real pixel width so text stays 11px at any size.
+  const W = Math.round(useWidth(box, 320));
+  const H = Math.round(Math.min(340, Math.max(280, W * 0.7)));
+  const pad = { l: 38, r: 16, t: 48, b: 58 };
+  const x = (p: number) => pad.l + p * (W - pad.l - pad.r);
+  const y = (p: number) => pad.t + (1 - p) * (H - pad.t - pad.b);
   const rows = buckets.filter((b) => b.n > 0);
+  const slope = (Math.atan2(y(1) - y(0), x(1) - x(0)) * 180) / Math.PI;
+
+  // Counts sit on the far side of the dot from its stem; close neighbours step outward.
+  const placed: { cx: number; ty: number }[] = [];
+  const dots = rows.map((b) => {
+    const cx = x(b.predicted);
+    const cy = y(b.actual);
+    const r = Math.min(9, 4 + Math.sqrt(b.n));
+    const dir = b.actual >= b.predicted ? -1 : 1;
+    let ty = cy + dir * (r + 10);
+    while (placed.some((p) => Math.abs(p.cx - cx) < 26 && Math.abs(p.ty - ty) < 13)) ty += dir * 13;
+    placed.push({ cx, ty });
+    return { b, cx, cy, r, ty };
+  });
+
   return (
-    <div className="relative">
-      <div aria-hidden>
-        <div className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
-          <span className="flex items-center gap-2">
-            <span className="h-2.5 w-5 rounded-r-[4px]" style={{ background: SERIES }} /> How often right
-          </span>
-          <span className="flex items-center gap-2">
-            <span className="h-4 w-[3px] rounded-full bg-fg" /> How sure
-          </span>
-        </div>
-        <div className="space-y-4">
-          {rows.map((b) => {
-            const gap = b.actual - b.predicted;
-            const verdict = b.n < VERDICT_MIN ? null : Math.abs(gap) < 0.1 ? "On target" : gap < 0 ? "Too sure" : "Not sure enough";
-            return (
-              <div key={b.lo} className={ROW}>
-                <span className="text-sm text-soft">
-                  <span className="num">{Math.round(b.predicted * 100)}%</span> sure
-                </span>
-                <span className="relative h-3 rounded-r-[4px] bg-edge/[0.05]">
-                  <span
-                    className="absolute inset-y-0 left-0 origin-left animate-grow rounded-r-[4px]"
-                    style={{ width: `${b.actual * 100}%`, background: SERIES }}
-                  />
-                  <span
-                    className="absolute -inset-y-1 w-[3px] -translate-x-1/2 rounded-full bg-fg"
-                    style={{ left: `${b.predicted * 100}%`, boxShadow: `0 0 0 2px ${SURFACE}` }}
-                  />
-                </span>
-                <span className="num whitespace-nowrap text-right text-sm text-fg">
-                  {Math.round(b.actual * b.n)} of {b.n}
-                </span>
-                {verdict && <span className="col-start-2 mt-1 text-xs text-muted">{verdict}</span>}
-              </div>
-            );
-          })}
-        </div>
-        <div className={`${ROW} mt-2`}>
-          <span />
-          <span className="num flex justify-between text-[0.625rem] text-muted">
-            <span>0%</span>
-            <span>50%</span>
-            <span>100%</span>
-          </span>
-        </div>
-      </div>
+    <div ref={box} className="relative" onPointerLeave={() => setTip(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="How sure versus how often right; the table below has the numbers">
+        <polygon points={`${x(0)},${y(0)} ${x(0)},${y(1)} ${x(1)},${y(1)}`} fill="var(--color-sky)" opacity={0.07} />
+        <polygon points={`${x(0)},${y(0)} ${x(1)},${y(0)} ${x(1)},${y(1)}`} fill="var(--color-gold)" opacity={0.07} />
+        {[0, 0.5, 1].map((t) => (
+          <g key={t}>
+            <line x1={x(0)} x2={x(1)} y1={y(t)} y2={y(t)} stroke={t === 0 ? AXIS : GRID} />
+            <text x={pad.l - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize="11" fill={INK_MUTED} className="num">
+              {t * 100}%
+            </text>
+            <text x={x(t)} y={H - 26} textAnchor={t === 1 ? "end" : t === 0 ? "start" : "middle"} fontSize="11" fill={INK_MUTED} className="num">
+              {t * 100}%
+            </text>
+          </g>
+        ))}
+        <text x={0} y={12} fontSize="12" fontWeight={600} fill="var(--color-soft)">
+          How often right
+        </text>
+        <text x={x(1)} y={H - 6} textAnchor="end" fontSize="12" fontWeight={600} fill="var(--color-soft)">
+          How sure →
+        </text>
+
+        <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke="color-mix(in oklab, var(--color-edge) 40%, transparent)" strokeWidth={1.5} strokeDasharray="4 4" />
+        <text transform={`translate(${x(0.2)} ${y(0.2)}) rotate(${slope})`} dy={-7} textAnchor="middle" fontSize="11" fill={INK_MUTED}>
+          Spot on
+        </text>
+
+        {dots.map(({ b, cx, cy }) => (
+          <line key={b.lo} x1={cx} x2={cx} y1={y(b.predicted)} y2={cy} stroke={SERIES} strokeWidth={2} opacity={0.5} />
+        ))}
+        {/* Over the stems, under the dots, so a line never strikes through a label. */}
+        <text y={y(1) + 20} fontSize="12" fontWeight={600} fill="var(--color-sky)" stroke={SURFACE} strokeWidth={3} paintOrder="stroke">
+          <tspan x={x(0) + 10}>Not sure</tspan>
+          <tspan x={x(0) + 10} dy={15}>
+            enough
+          </tspan>
+        </text>
+        <text x={x(1) - 10} y={y(0) - 12} textAnchor="end" fontSize="12" fontWeight={600} fill="var(--color-gold)" stroke={SURFACE} strokeWidth={3} paintOrder="stroke">
+          Too sure
+        </text>
+        {dots.map(({ b, cx, cy, r, ty }) => {
+          const right = Math.round(b.actual * b.n);
+          const show = () =>
+            setTip({
+              x: cx,
+              y: cy,
+              lines: [
+                [`${Math.round(b.predicted * 100)}%`, "sure"],
+                [`${Math.round(b.actual * 100)}%`, `right (${right} of ${b.n})`],
+              ],
+            });
+          return (
+            <g key={b.lo} tabIndex={0} onPointerEnter={show} onFocus={show} onBlur={() => setTip(null)} className="cursor-default outline-none">
+              <circle cx={cx} cy={cy} r={Math.max(12, r + 6)} fill="transparent" />
+              <circle cx={cx} cy={cy} r={r} fill={SERIES} stroke={SURFACE} strokeWidth={2} />
+              <text x={cx} y={ty} dy="0.32em" textAnchor="middle" fontSize="12" fontWeight={600} fill="var(--color-fg)" stroke={SURFACE} strokeWidth={3} paintOrder="stroke" className="num">
+                {right}/{b.n}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <Tooltip tip={tip} width={W} />
       {/* Wrapped: a table ignores sr-only's 1px width and would widen the page on phones. */}
       <div className="sr-only">
         <table>

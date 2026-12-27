@@ -190,7 +190,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             <h2 className="mb-1 text-lg font-semibold">How sure vs how right</h2>
             <p className="mb-4 text-sm text-muted">{calibrationRead}</p>
             <CalibrationChart buckets={s.calibration} />
-            <p className="hint mt-3">Bar stops short of the mark: too sure. Bar goes past it: not sure enough.</p>
+            <p className="hint mt-3">Each dot is a group of picks made with about the same confidence; 1/4 means 1 right out of 4. The longer its line, the further off.</p>
           </section>
           <section className="surface p-5 sm:p-6">
             <h2 className="mb-1 text-lg font-semibold">
