@@ -3,71 +3,58 @@ import { BadgeCheck, Ban, Gavel, Lock, Scale, Swords, Target, Vote, Wallet } fro
 import { Logo } from "@/components/ui/logo";
 import { ClaudeGlyph } from "@/components/ui/avatar";
 import { APP_NAME } from "@/lib/brand";
+import { PAYOUT_RULES } from "@/lib/payout-rules";
 
 export const metadata = { title: "How it works", description: `The rules of ${APP_NAME}: payouts, judging, wrong calls and scoring.` };
 
-/** Worked yes/no examples for the payout rule: who bet what, and what the winner takes. */
-const PAYOUT_EXAMPLES: { bets: string; result: string; why: string }[] = [
-  { bets: "You $10 vs. a friend's $10", result: "You win $10", why: "A plain even bet." },
-  {
-    bets: "You $10 vs. five friends at $10 each",
-    result: "You win $50",
-    why: "Each of the five pays you $10. Being right when everyone else is wrong pays off.",
-  },
-  {
-    bets: "You $10 vs. a friend's $50",
-    result: "You win $10",
-    why: "They only pay what you risked, and keep the other $40.",
-  },
-  {
-    bets: "Someone's 1¢ vs. your $10",
-    result: "They win 1¢",
-    why: "A tiny bet can only win a tiny amount, so nobody can snipe your $10.",
-  },
-  {
-    bets: "Ana $3 + Ben $7 vs. your $50",
-    result: "They win $10 between them",
-    why: "You pay at most what their side risked ($10). They split it by what each risked: Ana $3, Ben $7.",
-  },
-  {
-    bets: "You $10 + a friend's $10 vs. someone's $10",
-    result: "You win $5",
-    why: "There's only $10 to win, and two of you to share it.",
-  },
-  {
-    bets: "You $10 + Ben $90 vs. someone's $10",
-    result: "You win $5",
-    why: "Ben could only have lost $10, the same as you, so you still split it evenly.",
-  },
+/** Yes/no examples under each payout rule (checked against the engine in payout-rules.test.ts). */
+const EXAMPLES: { bets: string; result: string; why?: string }[][] = [
+  [{ bets: "Your $50 loses to a friend's $10", result: "−$10", why: "They only risked $10, so your other $40 was never in play." }],
+  [
+    { bets: "Your $10 beats a friend's $10", result: "+$10" },
+    { bets: "Your $10 beats five friends at $10 each", result: "+$50", why: "Each of the five pays you $10." },
+    { bets: "Your $10 beats a friend's $50", result: "+$10", why: "They match what you risked and keep the other $40." },
+  ],
+  [
+    { bets: "Your $10 and a friend's $10 beat someone's $10", result: "+$5", why: "There's $10 to win and two of you to share it." },
+    { bets: "Your $10 and Ben's $30 beat someone's $40", result: "+$10", why: "Ben risked three times as much, so he gets $30." },
+    { bets: "Your $10 and Ben's $90 beat someone's $10", result: "+$5", why: "Against $10, Ben could only have lost $10, the same as you. So it's an even split." },
+  ],
 ];
 
 const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?: string; extra?: React.ReactNode }[] = [
   {
     id: "payouts",
     icon: <Wallet className="size-5" />,
-    title: "Payouts: what you can win depends on what you risk",
-    body: (
-      <>
-        When a bet is decided, the people who lost pay the people who won, and nobody ever pays more than they bet. <b>On a two-sided bet,
-        nobody pays you more than you risked.</b> So the more people you beat, the more you win, but a tiny bet can&apos;t take a big pot.
-        If others are on your side, you share the winnings by what each of you could have lost. Picking right among more options is
-        harder, so each loser pays up to 2× what your side risked when three options have bets, 3× with four; options nobody bet on
-        don&apos;t count. If nobody took the other side, everyone gets their stake back.
-      </>
-    ),
+    title: "Payouts: who gets what, in three rules",
+    body: <>When a bet is decided, the people who were wrong pay the people who were right.</>,
     extra: (
-      <div className="mt-5">
-        <p className="eyebrow mb-2">Yes/no examples, where the first side wins</p>
-        <ul className="divide-y divide-edge/[0.08] border-y border-edge/[0.08]">
-          {PAYOUT_EXAMPLES.map((e) => (
-            <li key={e.bets} className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <span className="text-[0.95rem] text-soft">{e.bets}</span>
-              <span className="num font-semibold text-yes sm:text-right">{e.result}</span>
-              <span className="text-sm text-muted sm:col-span-2">{e.why}</span>
+      <>
+        <ol className="mt-6 space-y-7">
+          {PAYOUT_RULES.map((r, i) => (
+            <li key={r.rule} className="grid grid-cols-[1.75rem_minmax(0,1fr)]">
+              <span className="num text-lg font-semibold leading-snug text-gold">{i + 1}</span>
+              <div>
+                <h3 className="text-lg font-semibold leading-snug">{r.rule}</h3>
+                <p className="mt-0.5 text-[0.97rem] text-muted">{r.more}</p>
+                <ul className="mt-3 divide-y divide-edge/[0.08] border-y border-edge/[0.08]">
+                  {EXAMPLES[i].map((e) => (
+                    <li key={e.bets} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5">
+                      <span className="text-[0.95rem] text-soft">{e.bets}</span>
+                      <span className={`num text-right font-semibold ${e.result.startsWith("+") ? "text-yes" : "text-no"}`}>{e.result}</span>
+                      {e.why && <span className="col-span-2 text-sm text-muted">{e.why}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </li>
           ))}
-        </ul>
-      </div>
+        </ol>
+        <p className="mt-6 text-[0.97rem] leading-relaxed text-muted [&_b]:font-semibold [&_b]:text-fg">
+          <b>More than two sides?</b> Being right is harder, so each person you beat pays up to 2× what you risked with three sides, 3×
+          with four. Only options someone bet on count. <b>Nobody on the other side, or nobody right?</b> Everyone keeps their money.
+        </p>
+      </>
     ),
   },
   {
