@@ -472,6 +472,7 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
   const money_ = bet.stakeMode === "money";
   // Payout odds only mean something while people can still get in.
   const odds = money_ && bet.phase === "open";
+  const sides = bet.options.filter((o) => o.pool > 0).length;
   return (
     <section className="surface p-5 sm:p-6">
       <div className="mb-5 flex items-baseline justify-between gap-3">
@@ -546,7 +547,7 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
       </div>
       {odds && (
         <p className="hint mt-4">
-          Losers pay winners, but never more than the winners risked{bet.kind === "multi" ? ` (× ${bet.options.length - 1} with ${bet.options.length} options)` : ""}. The × is what
+          Losers pay winners, but never more than the winners risked{sides > 2 ? ` × ${sides - 1}, since ${sides} options have bets` : ""}. The × is what
           $1 on that side would pay back right now.{" "}
           <a href="/how-it-works#payouts" className="underline underline-offset-2 hover:text-fg">
             See examples
@@ -621,7 +622,7 @@ function Positions({ bet }: { bet: BetVM }) {
     ? (() => {
         const m = new Map<string, { win: number; lose: number }>();
         for (const o of bet.options) {
-          for (const r of computePayouts(bet.kind, bet.positions.map((q) => ({ ...q, userId: q.user.id })), { type: "option", optionId: o.id }, bet.options.length)) {
+          for (const r of computePayouts(bet.kind, bet.positions.map((q) => ({ ...q, userId: q.user.id })), { type: "option", optionId: o.id })) {
             const cur = m.get(r.positionId) ?? { win: 0, lose: 0 };
             if (r.netCents > 0) cur.win = Math.max(cur.win, r.netCents);
             if (r.netCents < 0) cur.lose = Math.max(cur.lose, -r.netCents);

@@ -91,9 +91,18 @@ describe("computePayouts — pari-mutuel", () => {
     expect(r.find((x) => x.userId === "sniper")!.netCents).toBe(100);
     expect(r.find((x) => x.userId === "big")!.netCents).toBe(-100);
   });
-  it("multiple choice: an underdog can win up to (options − 1)× their stake", () => {
+  it("options nobody bet on don't raise the payout", () => {
+    // Two people on a five-option bet is a two-sided bet: even money.
+    const two = [pos("a", "me", "x", 1000), pos("b", "u2", "y", 5000)];
+    expect(computePayouts("multi", two, { type: "option", optionId: "x" }).map((r) => r.netCents)).toEqual([1000, -1000]);
+    // A pick with no money on it (Claude's) isn't a side either.
+    const withClaude = [...two, pos("c", "claude", "z", 0)];
+    expect(computePayouts("multi", withClaude, { type: "option", optionId: "x" }).map((r) => r.netCents + 0)).toEqual([1000, -1000, 0]);
+    expect(poolStats(["x", "y", "z", "v", "w"].map((id) => ({ id })), two)[0].multiplier).toBe(2);
+  });
+  it("multiple choice: an underdog can win up to (sides − 1)× their stake from each loser", () => {
     const ps = [pos("a", "dog", "x", 100), pos("b", "u2", "y", 1000), pos("c", "u3", "z", 1000), pos("d", "u4", "w", 1000), pos("e", "u5", "v", 1000)];
-    const r = computePayouts("multi", ps, { type: "option", optionId: "x" }, 5);
+    const r = computePayouts("multi", ps, { type: "option", optionId: "x" });
     // Each of the four losers pays at most 4× the dog's $1.
     expect(r.find((x) => x.userId === "dog")!.netCents).toBe(1600);
     expect(sum(r)).toBe(0);
@@ -120,7 +129,7 @@ describe("computePayouts — pari-mutuel", () => {
     for (let t = 0; t < 500; t++) {
       const k = 2 + rnd(4);
       const ps = Array.from({ length: 2 + rnd(6) }, (_, i) => pos(`p${i}`, `u${i}`, `o${rnd(k)}`, 50 + rnd(20000), i));
-      const results = Array.from({ length: k }, (_, o) => computePayouts("multi", ps, { type: "option", optionId: `o${o}` }, k));
+      const results = Array.from({ length: k }, (_, o) => computePayouts("multi", ps, { type: "option", optionId: `o${o}` }));
       const worst = (i: number) => Math.max(...results.map((r) => -r[i].netCents));
       for (const r of results) {
         expect(sum(r)).toBe(0);

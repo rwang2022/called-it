@@ -84,8 +84,8 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
     const others = othersStakes.flatMap((o) => o.stakes.map((s, i) => ({ id: `${o.id}:${i}`, userId: "", optionId: o.id, amountCents: s, createdAt: 0 })));
     const all = [...others, { id: "me", userId: "", optionId, amountCents: amount, createdAt: 1 }];
     return (winner: string) =>
-      computePayouts(bet.kind, all, { type: "option", optionId: winner }, bet.options.length).find((r) => r.positionId === "me")!.netCents;
-  }, [money_, bet.kind, bet.options.length, othersStakes, optionId, amount]);
+      computePayouts(bet.kind, all, { type: "option", optionId: winner }).find((r) => r.positionId === "me")!.netCents;
+  }, [money_, bet.kind, othersStakes, optionId, amount]);
   const estimate = netIf && optionId ? netIf(optionId) : null;
 
   // Yes/no: how much of your stake the other side has matched (the most you can lose).
