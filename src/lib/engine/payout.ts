@@ -62,13 +62,29 @@ export const lossTo = (loserStake: number, winPool: number, optionCount: number)
   Math.min(loserStake, winPool * maxWinMultiple(optionCount));
 
 /**
+ * What a stake could really lose: its worst case across the other options, after
+ * the per-person cap. $90 against a lone $10 on yes/no only has $10 at risk.
+ */
+const atRisk = (stake: number, otherPools: number[], optionCount: number) =>
+  lossTo(stake, Math.max(0, ...otherPools), optionCount);
+
+/** Total staked on each option, skipping options with no money on them. */
+function poolsByOption(positions: { optionId: string | null; amountCents: number }[]) {
+  const pools = new Map<string, number>();
+  for (const p of positions) if (p.optionId && p.amountCents > 0) pools.set(p.optionId, (pools.get(p.optionId) ?? 0) + p.amountCents);
+  return pools;
+}
+
+/**
  * Pari-mutuel settlement for yes/no and multiple-choice bets, and the
  * "whoever fails pays whoever succeeds" rule for challenges.
  *
  * Each loser pays the winning side at most `maxWinMultiple` × the winning side's
  * stake (`lossTo`) and keeps the rest; winners split what's paid in proportion
- * to their stakes. So no winner takes more than `maxWinMultiple` × their stake
- * from any one person.
+ * to what each could have lost (`atRisk`), not what they put down: otherwise an
+ * oversized stake nobody can match takes most of its allies' winnings for free.
+ * So no winner takes more than `maxWinMultiple` × what they had at risk from any
+ * one person.
  *
  * Invariants (tested): nets sum to zero; nobody loses more than they staked;
  * nobody takes more than the cap from any one loser; zero-stake positions
@@ -124,7 +140,8 @@ export function computePayouts(
   // Each loser pays at most the cap against the winning side; the rest stays theirs.
   const losses = new Map(losers.map((p) => [p.id, lossTo(p.amountCents, winPool, optionCount)]));
   const paid = [...losses.values()].reduce((a, b) => a + b, 0);
-  const won = distribute(paid, winners.map((p) => p.amountCents));
+  const otherPools = [...poolsByOption(losers).values()];
+  const won = distribute(paid, winners.map((p) => atRisk(p.amountCents, otherPools, optionCount)));
   const winnings = new Map(winners.map((p, i) => [p.id, won[i]]));
   return ps.map((p) =>
     p.optionId === outcome.optionId
@@ -139,19 +156,22 @@ export function poolStats(
   positions: { optionId: string | null; amountCents: number }[],
 ) {
   const total = positions.reduce((a, p) => a + p.amountCents, 0);
+  const pools = poolsByOption(positions);
   return options.map((o) => {
     const backers = positions.filter((p) => p.optionId === o.id);
     const pool = backers.reduce((a, p) => a + p.amountCents, 0);
     const paid = positions
       .filter((p) => p.optionId !== null && p.optionId !== o.id)
       .reduce((a, p) => a + lossTo(p.amountCents, pool, options.length), 0);
+    const otherPools = [...pools].filter(([id]) => id !== o.id).map(([, v]) => v);
+    const risked = backers.reduce((a, p) => a + atRisk(p.amountCents, otherPools, options.length), 0);
     return {
       optionId: o.id,
       pool,
       count: backers.length,
       share: total > 0 ? pool / total : backers.length / Math.max(1, positions.length),
-      /** Gross return per $1 staked (includes the stake, after the per-person cap). null when nobody is on it yet. */
-      multiplier: pool > 0 ? 1 + paid / pool : null,
+      /** Gross return per $1 at risk (includes that $1, after the per-person cap). null when nobody is on it yet. */
+      multiplier: pool > 0 ? 1 + (risked > 0 ? paid / risked : 0) : null,
       /** Each backer's stake on this option, for "what if I join" estimates. */
       stakes: backers.map((p) => p.amountCents),
     };

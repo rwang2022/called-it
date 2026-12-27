@@ -99,14 +99,39 @@ describe("computePayouts — pari-mutuel", () => {
     expect(sum(r)).toBe(0);
     for (const x of r) expect(x.netCents).toBeGreaterThanOrEqual(-x.stakedCents);
   });
-  it("winners split the losing pool pro-rata", () => {
-    const r = computePayouts("binary", [pos("a", "sam", "yes", 1000), pos("b", "alex", "no", 1000), pos("c", "jo", "no", 3000)], {
+  it("winners split the losing pool by what each had at risk", () => {
+    const r = computePayouts("binary", [pos("a", "sam", "yes", 4000), pos("b", "alex", "no", 1000), pos("c", "jo", "no", 3000)], {
       type: "option",
       optionId: "no",
     });
-    expect(r.find((x) => x.userId === "alex")!.netCents).toBe(250);
-    expect(r.find((x) => x.userId === "jo")!.netCents).toBe(750);
-    expect(r.find((x) => x.userId === "sam")!.netCents).toBe(-1000);
+    expect(r.find((x) => x.userId === "alex")!.netCents).toBe(1000);
+    expect(r.find((x) => x.userId === "jo")!.netCents).toBe(3000);
+    expect(r.find((x) => x.userId === "sam")!.netCents).toBe(-4000);
+  });
+  it("an oversized stake can't take an ally's winnings: same risk, same win", () => {
+    const ps = [pos("a", "you", "yes", 1000), pos("b", "ben", "yes", 9000), pos("c", "friend", "no", 1000)];
+    const net = (optionId: string) => Object.fromEntries(computePayouts("binary", ps, { type: "option", optionId }).map((x) => [x.userId, x.netCents]));
+    expect(net("no")).toEqual({ you: -1000, ben: -1000, friend: 2000 }); // both could only lose $10
+    expect(net("yes")).toEqual({ you: 500, ben: 500, friend: -1000 });
+  });
+  it("random bets: sums to zero, nobody loses more than they staked, and equal worst cases win equally", () => {
+    let seed = 7;
+    const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let t = 0; t < 500; t++) {
+      const k = 2 + rnd(4);
+      const ps = Array.from({ length: 2 + rnd(6) }, (_, i) => pos(`p${i}`, `u${i}`, `o${rnd(k)}`, 50 + rnd(20000), i));
+      const results = Array.from({ length: k }, (_, o) => computePayouts("multi", ps, { type: "option", optionId: `o${o}` }, k));
+      const worst = (i: number) => Math.max(...results.map((r) => -r[i].netCents));
+      for (const r of results) {
+        expect(sum(r)).toBe(0);
+        for (const [i, x] of r.entries()) {
+          expect(x.netCents).toBeGreaterThanOrEqual(-x.stakedCents);
+          for (const [j, y] of r.entries()) {
+            if (x.netCents > 0 && y.netCents > 0 && worst(i) === worst(j)) expect(Math.abs(x.netCents - y.netCents)).toBeLessThanOrEqual(1);
+          }
+        }
+      }
+    }
   });
   it("odd cents still sum to zero", () => {
     const r = computePayouts(
@@ -179,7 +204,8 @@ describe("pool stats & crowd", () => {
     );
     // Yes/no caps the payout at even money: $1 returns at most $2.
     expect(s[0]).toMatchObject({ share: 0.25, multiplier: 2 });
-    expect(s[1].multiplier).toBeCloseTo(4 / 3);
+    // Only $10 of the $30 is matched, so each dollar really at risk doubles too.
+    expect(s[1].multiplier).toBeCloseTo(2);
   });
   it("crowd forecast averages beliefs", () => {
     const c = crowdForecast(

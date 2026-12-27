@@ -1,6 +1,6 @@
 "use client";
 
-import { lossTo } from "@/lib/engine/payout";
+import { computePayouts } from "@/lib/engine/payout";
 import { brier } from "@/lib/engine/scoring";
 import { MAX_STAKE, MIN_STAKE, minConfidence } from "@/lib/engine/rules";
 import { useEffect, useMemo, useOptimistic, useRef, useState } from "react";
@@ -77,28 +77,21 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
     [bet.options, bet.mine],
   );
 
-  // Estimated profit if this pick wins, at current stakes: each person on the
-  // other side pays at most the per-person cap (lossTo in engine/payout.ts), and
-  // my side splits that in proportion to stakes.
-  const estimate = useMemo(() => {
-    if (!money_ || bet.kind === "challenge" || !optionId) return null;
-    const mySide = othersStakes.find((o) => o.id === optionId)!.stakes.reduce((a, b) => a + b, 0) + amount;
-    if (mySide <= 0) return null;
-    const paid = othersStakes
-      .filter((o) => o.id !== optionId)
-      .flatMap((o) => o.stakes)
-      .reduce((a, s) => a + lossTo(s, mySide, bet.options.length), 0);
-    return Math.floor((amount * paid) / mySide);
+  // What this pick would win or lose at current stakes, from the same function
+  // that settles the bet, so the preview can't disagree with the payout.
+  const netIf = useMemo(() => {
+    if (!money_ || bet.kind === "challenge" || !optionId || amount <= 0) return null;
+    const others = othersStakes.flatMap((o) => o.stakes.map((s, i) => ({ id: `${o.id}:${i}`, userId: "", optionId: o.id, amountCents: s, createdAt: 0 })));
+    const all = [...others, { id: "me", userId: "", optionId, amountCents: amount, createdAt: 1 }];
+    return (winner: string) =>
+      computePayouts(bet.kind, all, { type: "option", optionId: winner }, bet.options.length).find((r) => r.positionId === "me")!.netCents;
   }, [money_, bet.kind, bet.options.length, othersStakes, optionId, amount]);
+  const estimate = netIf && optionId ? netIf(optionId) : null;
 
   // Yes/no: how much of your stake the other side has matched (the most you can lose).
   // The rest comes back to you whatever happens, unless more people take the other side.
-  const matched = useMemo(() => {
-    if (!money_ || bet.kind !== "binary" || !optionId || amount <= 0) return null;
-    // If the other side wins, I pay at most their side's total (the per-person cap, 1× on yes/no).
-    const otherSide = othersStakes.filter((o) => o.id !== optionId).flatMap((o) => o.stakes).reduce((a, b) => a + b, 0);
-    return lossTo(amount, otherSide, 2);
-  }, [money_, bet.kind, othersStakes, optionId, amount]);
+  const otherSide = bet.kind === "binary" ? bet.options.find((o) => o.id !== optionId) : undefined;
+  const matched = netIf && otherSide ? Math.max(0, -netIf(otherSide.id)) : null;
 
   const sideDone = bet.kind === "challenge" ? task.trim().length > 0 : Boolean(optionId);
   const stakeDone = !money_ || !bet.customStakes || bet.kind === "challenge" || (amount >= MIN_STAKE && amount <= MAX_STAKE);
