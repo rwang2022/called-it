@@ -333,7 +333,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
       </div>
       {money_ && bet.customStakes && bet.kind !== "challenge" && (
         <p className="hint text-center">
-          Nobody pays you more than you risked, so the more people you beat, the more you win.{" "}
+          {bet.kind === "binary" ? "Nobody pays you more than you risked" : "A small bet can only win a small amount"}, but the more people you beat, the more you win.{" "}
           <a href="/how-it-works#payouts" className="underline underline-offset-2 hover:text-fg">
             Examples
           </a>

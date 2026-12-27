@@ -27,7 +27,17 @@ const PAYOUT_EXAMPLES: { bets: string; result: string; why: string }[] = [
   {
     bets: "Ana $3 + Ben $7 vs. your $50",
     result: "They win $10 between them",
-    why: "You pay at most what their side risked ($10). They split it by stake: Ana $3, Ben $7.",
+    why: "You pay at most what their side risked ($10). They split it by what each risked: Ana $3, Ben $7.",
+  },
+  {
+    bets: "You $10 + a friend's $10 vs. someone's $10",
+    result: "You win $5",
+    why: "There's only $10 to win, and two of you to share it.",
+  },
+  {
+    bets: "You $10 + Ben $90 vs. someone's $10",
+    result: "You win $5",
+    why: "Ben could only have lost $10, the same as you, so you still split it evenly.",
   },
 ];
 
@@ -35,13 +45,14 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
   {
     id: "payouts",
     icon: <Wallet className="size-5" />,
-    title: "Payouts: nobody pays you more than you risked",
+    title: "Payouts: what you can win depends on what you risk",
     body: (
       <>
-        When a bet is decided, <b>each person who lost pays the winners at most what the winners risked</b>, and keeps the rest. The winners
-        split what&apos;s paid in proportion to their stakes. So the more people you beat, the more you win, but a tiny bet can&apos;t take
-        a big pot. On multiple choice it&apos;s harder to be right, so each loser pays up to (options − 1)× instead: 2× with three options,
-        3× with four. If nobody took the other side, everyone gets their stake back.
+        When a bet is decided, the people who lost pay the people who won, and nobody ever pays more than they bet. <b>On a two-sided bet,
+        nobody pays you more than you risked.</b> So the more people you beat, the more you win, but a tiny bet can&apos;t take a big pot.
+        If others are on your side, you share the winnings by what each of you could have lost. Picking right among more options is
+        harder, so each loser pays up to 2× what your side risked when three options have bets, 3× with four; options nobody bet on
+        don&apos;t count. If nobody took the other side, everyone gets their stake back.
       </>
     ),
     extra: (
