@@ -134,8 +134,8 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
     body: (
       <>
         A bet <b>counts for score</b> when at least two people picked a side and betting stayed open for an hour. If the judge also bet
-        and called it their own way, their side only counts once someone on another side says Fair call or the vote keeps it; everyone
-        else&apos;s picks still count, because they had 24 hours to object. People who join an established group sit out of scoring for
+        and called it their own way, their side only counts if a person on another side had the chance to object: they said Fair call, let
+        the 24 hours pass, or the vote kept it. People who join an established group sit out of scoring for
         their first week. Anything that doesn&apos;t count is <b>just for fun</b>: the money still pays out, it just doesn&apos;t touch
         anyone&apos;s score. Open bets show a live &ldquo;Will this count?&rdquo; checklist, and finished ones show which it was, and why.
       </>

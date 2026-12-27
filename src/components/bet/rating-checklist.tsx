@@ -55,13 +55,13 @@ export function RatingChecklist({
           <Item ok={false}>
             {judgeIsYou ? (
               <>
-                You&apos;re judging <b>and</b> betting. If you call it your own way, your side only counts once someone on another side
-                confirms, or the call survives a dispute vote.
+                You&apos;re judging <b>and</b> betting. If you call it your own way, your side only counts if a person on another side
+                gets the chance to dispute it.
               </>
             ) : (
               <>
-                {judgeName} is judging <b>and</b> betting. If they call it their own way, their side only counts once someone on another
-                side confirms, or the call survives a dispute vote.
+                {judgeName} is judging <b>and</b> betting. If they call it their own way, their side only counts if a person on
+                another side gets the chance to dispute it.
               </>
             )}
           </Item>

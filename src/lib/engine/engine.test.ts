@@ -436,19 +436,28 @@ describe("rating — what counts toward scores", () => {
     expect(rateBet(base({ closesAt: t0 + 5 * 60_000 })).status).toBe("unrated");
     expect(rateBet(base({ proposedAt: t0 + 10 * 60_000 })).status).toBe("unrated");
   });
-  it("judge with a stake, unconfirmed: only the judge's side is unrated; silence can't erase the other side's loss", () => {
-    const r = rateBet(base({ proposedById: "a", forecasts: [f("a", "yes"), f("c", "yes"), f("b", "no")] }));
+  it("judge with a stake: an opponent who lets the 24h window pass has accepted the call, so both sides count", () => {
+    const self = base({ proposedById: "a", forecasts: [f("a", "no", 80), f("b", "yes", 70)] });
+    expect(rateBet(self, "no").status).toBe("rated");
+    const { picks } = scoreBet(self, "no");
+    expect(picks[0].edge).toBeGreaterThan(0);
+    expect(picks[0].edge! + picks[1].edge!).toBeCloseTo(0);
+  });
+  it("judge with a stake and only Claude or a new member on the other side: nobody could dispute, so the judge's side is unrated", () => {
+    const puppet = rateBet(base({ proposedById: "a", forecasts: [f("a", "yes"), f("c", "yes"), f("puppet", "no", 99, true)] }), "yes");
+    expect(puppet.status).toBe("unrated");
+    const r = rateBet(base({ proposedById: "a", forecasts: [f("a", "yes"), f("c", "yes"), f(CLAUDE_ID, "no")] }), "yes");
     expect(r.status).toBe("partial");
     expect(r.status === "partial" && r.unrated.sort()).toEqual(["a", "c"]);
   });
   it("an opponent's confirmation or a vote makes it fully rated; an ally's doesn't", () => {
-    const self = { proposedById: "a", forecasts: [f("a", "yes"), f("c", "yes"), f("b", "no")] };
+    const self = { proposedById: "a", settledVia: "confirmed" as const, forecasts: [f("a", "yes"), f("c", "yes"), f("b", "no")] };
     expect(rateBet(base({ ...self, confirmedBy: ["b"] })).status).toBe("rated");
     expect(rateBet(base({ ...self, settledVia: "vote" })).status).toBe("rated");
     expect(rateBet(base({ ...self, confirmedBy: ["c"] })).status).toBe("partial");
   });
   it("a judge who rules against their own pick has no conflict: fully rated", () => {
-    const self = { proposedById: "a", forecasts: [f("a", "yes"), f("c", "yes"), f("b", "no")] };
+    const self = { proposedById: "a", forecasts: [f("a", "yes"), f("c", "yes"), f(CLAUDE_ID, "no")] };
     expect(rateBet(base(self), "no").status).toBe("rated");
     expect(rateBet(base(self), "yes").status).toBe("partial");
   });

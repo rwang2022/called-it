@@ -61,7 +61,7 @@ const REASONS = {
   solo: "Nobody else made a forecast, so there was no one to beat.",
   soloNew: "The only other forecasts came from new members, whose picks don't count in their first week.",
   short: "Betting was open for less than an hour.",
-  judge: "The judge had a stake and nobody on another side confirmed the call, so the judge's side doesn't count. Everyone else had 24 hours to dispute it.",
+  judge: "The judge had a stake and there was nobody on another side to dispute the call, so the judge's side doesn't count.",
   newMembers: "New members' picks don't count in their first week.",
   insider: "The person it's about can bet, but their pick doesn't count: they can sway the result.",
 };
@@ -73,11 +73,12 @@ const sitsOut = (f: Forecast) => Boolean(f.probation || f.insider);
  * Rate a settled bet, pick by pick.
  *
  * Whole bet unrated: fewer than two counted forecasters, or betting open under an hour.
- * Judge's side unrated: the judge had a stake, called it their own way, nobody on
- * another side confirmed, and there was no dispute vote. (A judge who rules
- * against their own pick has no conflict, so that call counts in full.) Everyone else's picks still count: they had 24
- * hours and a push to dispute, so staying quiet can't erase a loss, and a judge
- * still can't award their own side a win nobody agreed to.
+ * Judge's side unrated: the judge had a stake, called it their own way, there was
+ * no dispute vote, and no counted person on another side accepted the call. They
+ * accept by confirming, or by letting the 24-hour review window pass without a
+ * dispute: silence costs them the loss, so it earns the judge's side the win too.
+ * Claude can't dispute, so a call only Claude lost isn't accepted by anyone.
+ * (A judge who rules against their own pick has no conflict: that counts in full.)
  */
 export function rateBet(b: RatingInput, winningOptionId?: string): Rating {
   const counted = b.forecasts.filter((f) => !sitsOut(f));
@@ -93,10 +94,9 @@ export function rateBet(b: RatingInput, winningOptionId?: string): Rating {
   let judgeSide: string[] = [];
   const selfServing = judgePick && (winningOptionId === undefined || judgePick.optionId === winningOptionId);
   if (judgePick && selfServing && b.settledVia !== "vote") {
-    const opponentConfirmed = counted.some(
-      (f) => f.userId !== CLAUDE_ID && f.optionId !== judgePick.optionId && b.confirmedBy.includes(f.userId),
-    );
-    if (!opponentConfirmed) judgeSide = counted.filter((f) => f.optionId === judgePick.optionId).map((f) => f.userId);
+    const opponents = counted.filter((f) => f.userId !== CLAUDE_ID && f.optionId !== judgePick.optionId);
+    const accepted = opponents.some((f) => b.settledVia === "window" || b.confirmedBy.includes(f.userId));
+    if (!accepted) judgeSide = counted.filter((f) => f.optionId === judgePick.optionId).map((f) => f.userId);
   }
 
   const unrated = [...new Set([...judgeSide, ...newbies, ...insiders])];
@@ -181,6 +181,6 @@ export function ratingOutlook(b: {
     openLongEnough,
     judgeHasStake,
     newMembers: b.forecasts.filter((f) => f.probation).length,
-    willCount: forecasters >= 2 && openLongEnough && !judgeHasStake,
+    willCount: forecasters >= 2 && openLongEnough,
   };
 }
