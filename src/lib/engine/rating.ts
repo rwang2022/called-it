@@ -178,6 +178,8 @@ export function ratingOutlook(b: {
   const judgeHasStake = b.judgeId !== CLAUDE_ID && counted.some((f) => f.userId === b.judgeId);
   return {
     forecasters,
+    /** Claude's pick is one of `forecasters`; it counts, but it isn't a person. */
+    withClaude: counted.some((f) => f.userId === CLAUDE_ID),
     enoughForecasters: forecasters >= 2,
     openMs,
     openLongEnough,

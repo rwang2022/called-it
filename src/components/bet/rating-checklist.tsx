@@ -45,7 +45,7 @@ export function RatingChecklist({
       </div>
       <ul className="space-y-2.5 text-sm">
         <Item ok={o.enoughForecasters}>
-          {o.forecasters === 1 ? "1 person has" : `${o.forecasters} people have`} picked a side <span className="text-muted">(needs 2)</span>
+          {whoPicked(o.forecasters, o.withClaude)} picked a side <span className="text-muted">(needs 2)</span>
           {o.newMembers > 0 && <span className="block text-xs text-muted">New members&apos; picks don&apos;t count in their first week.</span>}
         </Item>
         <Item ok={o.openLongEnough}>
@@ -112,6 +112,14 @@ export function RatingChecklist({
       )}
     </section>
   );
+}
+
+/** "2 people and Claude have": the people here match the count beside the market. */
+function whoPicked(forecasters: number, withClaude: boolean) {
+  const n = forecasters - (withClaude ? 1 : 0);
+  const people = n === 1 ? "1 person" : `${n} people`;
+  if (withClaude) return n === 0 ? "Only Claude has" : `${people} and Claude have`;
+  return `${people} ${n === 1 ? "has" : "have"}`;
 }
 
 function Item({ ok, children }: { ok: boolean; children: React.ReactNode }) {

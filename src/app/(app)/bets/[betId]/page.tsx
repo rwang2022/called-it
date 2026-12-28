@@ -485,7 +485,7 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
               <span className="num text-fg">{money(bet.potCents)}</span> pot ·{" "}
             </>
           ) : null}
-          {total} {total === 1 ? "player" : "players"}
+          {total} {total === 1 ? "person" : "people"}
         </span>
       </div>
       {bet.kind === "binary" && (
