@@ -22,7 +22,10 @@ const EXAMPLES: { bets: string; result: string; why?: string }[][] = [
   ],
 ];
 
-const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?: string; extra?: React.ReactNode }[] = [
+/** One main sentence, a few short points, and the rare cases folded away in `more`. */
+type Rule = { icon: React.ReactNode; title: string; body: React.ReactNode; id?: string; points?: React.ReactNode[]; more?: React.ReactNode[]; extra?: React.ReactNode };
+
+const RULES: Rule[] = [
   {
     id: "payouts",
     icon: <Wallet className="size-5" />,
@@ -59,97 +62,115 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
   {
     icon: <Swords className="size-5" />,
     title: "Challenges: whoever fails, pays",
-    body: (
-      <>
-        Each person commits to their own task at the same stake. If everyone succeeds, or nobody does, no money moves. Otherwise each
-        person who fails pays their stake, split among those who succeeded. Nobody is entered into a challenge without accepting it.
-      </>
-    ),
+    body: <>Everyone takes on their own task for the same stake.</>,
+    points: [
+      <><b>Some fail:</b> each pays their stake, split among those who succeeded.</>,
+      <><b>Everyone succeeds, or nobody does:</b> no money moves.</>,
+      <><b>You have to accept</b> before you&apos;re in.</>,
+    ],
   },
   {
     icon: <Lock className="size-5" />,
-    title: "Betting closes before the answer is knowable",
-    body: (
-      <>
-        Every bet has a close time and a result date. You can switch sides or pull out until betting closes, then picks lock. A judge
-        can call a bet early (say Sam does the pull-up in March) — that closes betting immediately. If betting closes with nobody on
-        the other side (Claude counts), the bet is called off: no call, no money, no score. A few hours before, the group gets a last
-        call, and the creator can give it more time.
-      </>
-    ),
+    title: "Picks lock when betting closes",
+    body: <>Until then, you can switch sides or pull out.</>,
+    points: [
+      <><b>The answer comes early:</b> the judge can call it, which closes betting right away.</>,
+      <><b>Fewer than two are in:</b> the bet is called off. No money, no score. Claude counts as one.</>,
+    ],
+    more: [
+      <>If fewer than two are in, the group gets a last call a few hours before betting closes, and the creator can add more time.</>,
+    ],
   },
   {
     icon: <Gavel className="size-5" />,
-    title: "Judges call it, everyone can check",
-    body: (
-      <>
-        The judge is the creator, a neutral friend (who can&apos;t bet on it), or Claude for real-world events. After the judge calls it,
-        everyone in the bet has 24 hours to tap <b>Fair call</b> or <b>Wrong call</b>. If everyone says fair, it&apos;s final right away;
-        if nobody objects, it&apos;s final when the 24 hours are up.
-      </>
-    ),
+    title: "The judge calls it, anyone in the bet can object",
+    body: <>After the call, everyone in the bet has 24 hours to tap <b>Fair call</b> or <b>Wrong call</b>.</>,
+    points: [
+      <><b>Who judges:</b> the creator, a friend who isn&apos;t betting, or Claude for real-world events.</>,
+      <><b>Nobody objects:</b> it&apos;s final after 24 hours, or right away if everyone says fair.</>,
+      <><b>Someone taps Wrong call:</b> it goes to a vote.</>,
+    ],
   },
   {
     icon: <Vote className="size-5" />,
     title: "A wrong call goes to a vote",
-    body: (
-      <>
-        Tapping Wrong call starts a 48-hour vote among everyone in the bet (not the judge): <b>Keep the call</b>, or <b>Void it</b> and
-        refund everyone. If more than half of them vote the same way, it ends early. When time runs out, keeping the call needs more votes than
-        voiding it, and a tie voids. The judge can also change their call, which restarts the 24 hours.
-      </>
-    ),
+    body: <>Everyone in the bet except the judge has 48 hours to vote.</>,
+    points: [
+      <><b>Keep the call</b> wins if it gets more votes.</>,
+      <><b>Void it</b> wins otherwise, even on a tie. Everyone gets their money back.</>,
+    ],
+    more: [
+      <>The vote ends early once more than half of the voters agree.</>,
+      <>The judge can change their call, which restarts the 24 hours.</>,
+    ],
   },
   {
     icon: <Scale className="size-5" />,
     title: "Bets about you",
-    body: (
-      <>
-        If a bet is about you (&ldquo;Will Sam do a pull-up?&rdquo;), you can&apos;t judge it. Whoever posts it picks which side you back,
-        usually the one you control (&ldquo;Ryan backs No&rdquo; on &ldquo;Will Ryan gain weight?&rdquo;), and that pick counts like any other:
-        it&apos;s your commitment. If they let you pick either side, everyone sees your pick and it doesn&apos;t count toward your score,
-        since you can sway the result. The creator can change your side until you&apos;ve bet.
-      </>
-    ),
+    body: <>You can bet on yourself, but you can&apos;t be the judge.</>,
+    points: [
+      <><b>The creator picks your side,</b> usually the one you control: &ldquo;Ryan backs No&rdquo; on &ldquo;Will Ryan gain weight?&rdquo; It counts like any pick.</>,
+      <><b>If they let you choose,</b> everyone sees your pick and it doesn&apos;t count for score, since you can sway the result.</>,
+    ],
+    more: [<>The creator can change your side until you&apos;ve bet.</>],
   },
   {
     id: "score",
     icon: <Target className="size-5" />,
     title: "Your score: being right, and how sure you were",
-    body: (
-      <>
-        Every pick says how sure you are. Sure and right scores big; sure and wrong costs big; a hedge moves you a little either way. The
-        slider shows both before you lock in. Your <b>Score</b> is how you did compared with everyone else on the same bets, Claude
-        included, so calling the obvious earns nothing: you score by seeing something the others didn&apos;t. Points only move between
-        the people on a bet, so nobody can farm them. Until you have three calls that count, you&apos;re marked <b>just started</b>.
-        (For the curious: each pick is graded with the Brier score, the squared gap between your confidence and what happened. On multiple choice, whatever you leave over is spread evenly across the other options.)
-      </>
-    ),
+    body: <>You&apos;re compared with everyone else on the same bet, Claude included.</>,
+    points: [
+      <><b>Sure and right</b> scores big. <b>Sure and wrong</b> costs big. The slider shows both before you lock in.</>,
+      <><b>Calling the obvious</b> earns nothing. You score by seeing what the others didn&apos;t.</>,
+      <><b>Just started</b> means fewer than three of your calls count so far.</>,
+    ],
+    more: [
+      <>Each pick is graded with the Brier score: the squared gap between how sure you were and what happened. Your score is how much better yours was than everyone else&apos;s.</>,
+      <>On multiple choice, whatever you leave over is spread evenly across the other options.</>,
+    ],
   },
   {
     icon: <BadgeCheck className="size-5" />,
     title: "Which bets count for score",
-    body: (
-      <>
-        A bet <b>counts for score</b> when at least two people picked a side and betting stayed open for an hour. If the judge also bet
-        and called it their own way, their side only counts if a person on another side had the chance to object: they said Fair call, let
-        the 24 hours pass, or the vote kept it. People who join an established group sit out of scoring for
-        their first week. Anything that doesn&apos;t count is <b>just for fun</b>: the money still pays out, it just doesn&apos;t touch
-        anyone&apos;s score. Open bets show a live &ldquo;Will this count?&rdquo; checklist, and finished ones show which it was, and why.
-      </>
-    ),
+    body: <>At least two picks, Claude&apos;s included, and betting open for at least an hour.</>,
+    points: [
+      <><b>Everything else is just for fun.</b> The money still pays out.</>,
+      <><b>New to the group?</b> Picks in your first week don&apos;t count, unless the group is new too.</>,
+      <><b>Not sure?</b> Every open bet shows whether it&apos;s on track to count.</>,
+    ],
+    more: [
+      <>If the judge also bet and called it their own way, their side only counts if a person on another side had the chance to object: they said Fair call, let the 24 hours pass, or the vote kept it.</>,
+    ],
   },
   {
     icon: <Ban className="size-5" />,
     title: "No real money moves here",
-    body: (
-      <>
-        {APP_NAME} is a scoreboard and IOU ledger. Money bets roll into each group&apos;s tab, which works out who pays who in the fewest
-        payments. Pay each other however you like; a payment comes off the tab once the receiver taps <b>Got it</b>.
-      </>
-    ),
+    body: <>{APP_NAME} just keeps track of who owes whom.</>,
+    points: [
+      <><b>One tab per group</b> works out who pays who in the fewest payments.</>,
+      <><b>Pay each other however you like.</b> It comes off the tab once the receiver taps <b>Got it</b>.</>,
+    ],
   },
 ];
+
+const CLAUDE_POINTS = [
+  <><b>Its pick is sealed</b> until betting closes, so nobody can copy it.</>,
+  <><b>It plays for bragging rights,</b> never money, and it&apos;s on the leaderboard.</>,
+  <><b>It can also judge.</b> It looks up the result and cites its sources, and you can still call it wrong.</>,
+];
+
+function Points({ items }: { items: React.ReactNode[] }) {
+  return (
+    <ul className="mt-3 space-y-2 text-[0.97rem] leading-relaxed text-muted [&_b]:font-semibold [&_b]:text-fg">
+      {items.map((p, i) => (
+        <li key={i} className="grid grid-cols-[1rem_minmax(0,1fr)]">
+          <span aria-hidden className="mt-[0.65em] size-1 rounded-full bg-gold" />
+          <span>{p}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function HowItWorks() {
   return (
@@ -180,7 +201,14 @@ export default function HowItWorks() {
             </div>
             <div>
               <h2 className="display text-[1.85rem] leading-[1.1]">{r.title}</h2>
-              <p className="mt-3 text-[0.97rem] leading-relaxed text-muted [&_b]:font-semibold [&_b]:text-fg">{r.body}</p>
+              <p className="mt-3 text-[0.97rem] leading-relaxed text-soft [&_b]:font-semibold [&_b]:text-fg">{r.body}</p>
+              {r.points && <Points items={r.points} />}
+              {r.more && (
+                <details className="mt-3">
+                  <summary className="inline-block cursor-pointer text-sm text-muted underline decoration-edge/20 underline-offset-2 hover:text-fg">More details</summary>
+                  <Points items={r.more} />
+                </details>
+              )}
               {r.extra}
             </div>
           </li>
@@ -199,12 +227,8 @@ export default function HowItWorks() {
           <h2 className="display text-[1.85rem] leading-[1.1]">
             Claude at the <em>table</em>
           </h2>
-          <p className="mt-3 text-[0.97rem] leading-relaxed text-muted">
-            On bets about real-world events, Claude researches the web and locks in a sealed pick when the bet is posted — revealed only
-            once betting closes, so nobody can copy it. It plays for bragging rights (never money) and shows up on the leaderboard, so
-            you can see who actually beats the machine. It can also be the judge: when the bet comes due it looks up the result,
-            cites its sources, and makes the call — which you can call wrong like any other.
-          </p>
+          <p className="mt-3 text-[0.97rem] leading-relaxed text-soft">On real-world events, Claude researches the web and makes its own pick.</p>
+          <Points items={CLAUDE_POINTS} />
         </div>
       </section>
       <div className="mt-14 text-center">
