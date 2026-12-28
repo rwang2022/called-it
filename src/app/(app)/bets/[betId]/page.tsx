@@ -713,8 +713,8 @@ function ClaudeCard({
             </div>
           )}
           {c.state === "sealed" && (
-            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-soft">
-              <Lock className="size-4 text-claude" /> Locked in and sealed. Revealed when betting closes in{" "}
+            <p className="mt-1.5 text-sm text-soft">
+              <Lock className="-mt-0.5 mr-1 inline size-4 text-claude" /> Locked in and sealed. Revealed when betting closes in{" "}
               <Countdown to={bet.closesAt} serverNow={now} className="font-semibold text-fg" />.
             </p>
           )}
