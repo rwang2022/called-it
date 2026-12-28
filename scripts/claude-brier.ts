@@ -19,7 +19,8 @@ const MIN_SHARED = arg > 0 ? Number(process.argv[arg + 1]) : 3;
 async function main() {
   const client = createClient(dbConfig());
   const { rows } = await client.execute(`
-    SELECT p.bet_id, p.user_id, p.option_id, p.confidence, b.outcome
+    SELECT p.bet_id, p.user_id, p.option_id, p.confidence, b.outcome,
+      (SELECT count(*) FROM bet_options o WHERE o.bet_id = b.id) AS options
     FROM positions p JOIN bets b ON b.id = p.bet_id
     WHERE b.is_public = 1 AND b.status = 'settled' AND b.kind != 'challenge' AND p.option_id IS NOT NULL`);
   const skipped = await client.execute(`SELECT count(*) AS n FROM bets WHERE is_public = 1 AND claude_predict = 'failed'`);
@@ -30,7 +31,7 @@ async function main() {
     const outcome = JSON.parse(String(r.outcome ?? "null")) as { type: string; optionId?: string } | null;
     if (outcome?.type !== "option") continue; // void bets aren't scored
     const m = byBet.get(String(r.bet_id)) ?? new Map<string, number>();
-    m.set(String(r.user_id), brier(Number(r.confidence), r.option_id === outcome.optionId));
+    m.set(String(r.user_id), brier(Number(r.confidence), r.option_id === outcome.optionId, Number(r.options)));
     byBet.set(String(r.bet_id), m);
   }
 

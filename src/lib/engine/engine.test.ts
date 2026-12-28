@@ -276,6 +276,7 @@ describe("ledger", () => {
 
 describe("scoring", () => {
   const g = (userId: string, confidence: number, hit: boolean, i: number, extra: Partial<Graded> = {}): Graded => ({
+    optionCount: 2,
     userId,
     betId: `b${i}`,
     category: "markets",
@@ -293,9 +294,19 @@ describe("scoring", () => {
     ...extra,
   });
   it("brier is 0 for confident hits and 1 for confident misses (clamped)", () => {
-    expect(brier(99, true)).toBeCloseTo(0.0001);
-    expect(brier(99, false)).toBeCloseTo(0.9801);
-    expect(brier(50, true)).toBeCloseTo(0.25);
+    expect(brier(99, true, 2)).toBeCloseTo(0.0001);
+    expect(brier(99, false, 2)).toBeCloseTo(0.9801);
+    expect(brier(50, true, 2)).toBeCloseTo(0.25);
+  });
+  it("multiple choice: being right never scores worse than being wrong, and surer is better only when right", () => {
+    for (let k = 2; k <= 8; k++) {
+      const lo = minConfidence("multi", k);
+      const worstRight = Math.max(...Array.from({ length: 100 - lo }, (_, i) => brier(lo + i, true, k)));
+      const bestWrong = Math.min(...Array.from({ length: 100 - lo }, (_, i) => brier(lo + i, false, k)));
+      expect(worstRight).toBeLessThanOrEqual(bestWrong + 1e-9);
+      expect(brier(90, true, k)).toBeLessThan(brier(60, true, k));
+      expect(brier(90, false, k)).toBeGreaterThan(brier(60, false, k));
+    }
   });
   it("computes streaks, ROI and skill", () => {
     const s = statsFor("u", [g("u", 70, true, 1), g("u", 70, true, 2), g("u", 70, false, 3), g("u", 70, true, 4), g("u", 70, true, 5), g("u", 70, true, 6)]);
@@ -463,6 +474,7 @@ describe("rating — what counts toward scores", () => {
   const f = (userId: string, optionId: string, confidence = 70, probation = false) => ({ userId, optionId, confidence, probation });
   const base = (over: Partial<RatingInput> = {}): RatingInput => ({
     createdAt: t0,
+    optionCount: 2,
     closesAt: t0 + 2 * HOUR,
     proposedAt: t0 + 3 * HOUR,
     proposedById: "judge",
@@ -533,8 +545,22 @@ describe("rating — what counts toward scores", () => {
 
 describe("edge — scored against the room", () => {
   const t0 = Date.UTC(2026, 10, 1);
-  const bet = (forecasts: RatingInput["forecasts"]): RatingInput => ({
-    createdAt: t0, closesAt: t0 + 2 * HOUR, proposedAt: t0 + 3 * HOUR, proposedById: "judge", settledVia: "confirmed", forecasts, confirmedBy: [],
+  const bet = (forecasts: RatingInput["forecasts"], optionCount = 2): RatingInput => ({
+    createdAt: t0, optionCount, closesAt: t0 + 2 * HOUR, proposedAt: t0 + 3 * HOUR, proposedById: "judge", settledVia: "confirmed", forecasts, confirmedBy: [],
+  });
+  it("multiple choice: the people who were right come out ahead, even at modest confidence", () => {
+    const four = bet(
+      [
+        { userId: "ben", optionId: "ben", confidence: 50 },
+        { userId: "maya", optionId: "ben", confidence: 35 },
+        { userId: "alex", optionId: "alex", confidence: 40 },
+        { userId: "jo", optionId: "jo", confidence: 45 },
+        { userId: "sam", optionId: "maya", confidence: 30 },
+      ],
+      4,
+    );
+    const edge = Object.fromEntries(scoreBet(four, "ben").picks.map((p) => [p.userId, Math.round(p.edge! * 100)]));
+    expect(edge).toEqual({ ben: 23, maya: 9, alex: -11, jo: -15, sam: -5 });
   });
   it("everyone calling a sure thing earns ~0", () => {
     const { picks } = scoreBet(bet([{ userId: "a", optionId: "yes", confidence: 99 }, { userId: "b", optionId: "yes", confidence: 99 }]), "yes");
@@ -559,7 +585,7 @@ describe("edge — scored against the room", () => {
 describe("edge sources", () => {
   it("flags edge mostly won from one person", () => {
     const g = (i: number, from: Record<string, number>): Graded => ({
-      userId: "farmer", betId: `b${i}`, category: "life", kind: "binary", isPublic: false, confidence: 90, hit: true,
+      userId: "farmer", optionCount: 2, betId: `b${i}`, category: "life", kind: "binary", isPublic: false, confidence: 90, hit: true,
       netCents: 0, stakedCents: 0, money: false, settledAt: i, sideShare: 0.5, rated: true,
       edge: Object.values(from).reduce((a, x) => a + x, 0), edgeFrom: from,
     });

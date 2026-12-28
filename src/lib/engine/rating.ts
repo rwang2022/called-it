@@ -46,6 +46,8 @@ export type RatingInput = {
   proposedAt: number | null;
   proposedById: string | null;
   settledVia: "confirmed" | "window" | "vote" | "cancelled" | "no_takers" | null;
+  /** How many options the bet offered (2 on yes/no). */
+  optionCount: number;
   /** Every forecast on the bet, Claude's included. */
   forecasts: Forecast[];
   /** Users who explicitly confirmed the final call. */
@@ -131,9 +133,9 @@ export type ScoredPick = {
 export function scoreBet(b: RatingInput, winningOptionId: string): { rating: Rating; picks: ScoredPick[] } {
   const rating = rateBet(b, winningOptionId);
   const room = b.forecasts.filter((f) => !sitsOut(f));
-  const briers = new Map(room.map((f) => [f.userId, brier(f.confidence, f.optionId === winningOptionId)]));
+  const briers = new Map(room.map((f) => [f.userId, brier(f.confidence, f.optionId === winningOptionId, b.optionCount)]));
   const picks = b.forecasts.map((f): ScoredPick => {
-    const mine = brier(f.confidence, f.optionId === winningOptionId);
+    const mine = brier(f.confidence, f.optionId === winningOptionId, b.optionCount);
     const rated = !sitsOut(f) && pickRated(rating, f.userId);
     const others = room.filter((o) => o.userId !== f.userId);
     const edgeFrom: Record<string, number> = {};

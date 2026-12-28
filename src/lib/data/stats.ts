@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { db } from "../db";
 import { betOptions, bets, groupMembers, groups, positions, reviews, settlements, users, type Bet } from "../db/schema";
 import { categoryBreakdown, rankBy, statsFor, type ForecasterStats, type Graded } from "../engine/scoring";
@@ -32,12 +32,14 @@ export async function settledBundle(groupIds: string[], filter: StatsFilter = {}
   );
   const ids = rows.map((b) => b.id);
   if (ids.length === 0) return { bets: rows, graded: [], challenge: [] };
-  const [poss, setts, revs, joins] = await Promise.all([
+  const [poss, setts, revs, joins, optionCounts] = await Promise.all([
     db.select().from(positions).where(inArray(positions.betId, ids)),
     db.select().from(settlements).where(inArray(settlements.betId, ids)),
     db.select().from(reviews).where(inArray(reviews.betId, ids)),
     membershipDates(groupIds),
+    db.select({ betId: betOptions.betId, n: count() }).from(betOptions).where(inArray(betOptions.betId, ids)).groupBy(betOptions.betId),
   ]);
+  const optionsOn = new Map(optionCounts.map((o) => [o.betId, o.n]));
   const settleKey = new Map(setts.map((s) => [`${s.betId}:${s.userId}`, s]));
   const graded: Graded[] = [];
   const challenge: SettledBundle["challenge"] = [];
@@ -46,10 +48,11 @@ export async function settledBundle(groupIds: string[], filter: StatsFilter = {}
     const o = b.outcome;
     if (!o || o.type === "void") continue;
     const bp = poss.filter((p) => p.betId === b.id);
+    const optionCount = optionsOn.get(b.id) ?? 2;
     const humanPool = bp.filter((p) => p.userId !== CLAUDE_ID);
     const scored =
       o.type === "option" && b.kind !== "challenge"
-        ? new Map(scoreBet(ratingInput(b, bp, revs.filter((r) => r.betId === b.id), joins), o.optionId).picks.map((p) => [p.userId, p]))
+        ? new Map(scoreBet(ratingInput(b, bp, revs.filter((r) => r.betId === b.id), joins, optionCount), o.optionId).picks.map((p) => [p.userId, p]))
         : new Map<string, ScoredPick>();
     const total = humanPool.reduce((a, p) => a + p.amountCents, 0);
     for (const p of bp) {
@@ -71,6 +74,7 @@ export async function settledBundle(groupIds: string[], filter: StatsFilter = {}
         isPublic: b.isPublic,
         confidence: p.confidence,
         hit: p.optionId === o.optionId,
+        optionCount,
         netCents: s?.netCents ?? 0,
         stakedCents: s?.stakedCents ?? p.amountCents,
         money: b.stakeMode === "money",
@@ -107,6 +111,7 @@ export function ratingInput(
   bp: PositionRow[],
   rs: ReviewRow[],
   joins: Joins,
+  optionCount: number,
 ): RatingInput {
   const g = joins.get(b.groupId);
   return {
@@ -115,6 +120,7 @@ export function ratingInput(
     proposedAt: b.proposedAt?.getTime() ?? null,
     proposedById: b.proposedById,
     settledVia: b.settledVia ?? null,
+    optionCount,
     forecasts: bp.map((p) => ({
       userId: p.userId,
       optionId: p.optionId,
@@ -131,12 +137,13 @@ export function ratingInput(
 export async function betScores(betId: string) {
   const b = await db.select().from(bets).where(eq(bets.id, betId)).get();
   if (!b || b.status !== "settled" || b.kind === "challenge" || b.outcome?.type !== "option") return null;
-  const [bp, rs, joins] = await Promise.all([
+  const [bp, rs, joins, optionCount] = await Promise.all([
     db.select().from(positions).where(eq(positions.betId, betId)),
     db.select({ userId: reviews.userId, kind: reviews.kind, proposalVersion: reviews.proposalVersion }).from(reviews).where(eq(reviews.betId, betId)),
     membershipDates([b.groupId]),
+    db.$count(betOptions, eq(betOptions.betId, betId)),
   ]);
-  return scoreBet(ratingInput(b, bp, rs, joins), b.outcome.optionId);
+  return scoreBet(ratingInput(b, bp, rs, joins, optionCount), b.outcome.optionId);
 }
 
 /**

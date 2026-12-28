@@ -8,6 +8,8 @@ export type Graded = {
   /** 1–99 */
   confidence: number;
   hit: boolean;
+  /** How many options the bet had (2 on yes/no); what `confidence` is measured against. */
+  optionCount: number;
   netCents: number;
   stakedCents: number;
   money: boolean;
@@ -26,9 +28,18 @@ export type Graded = {
 export const SOURCE_MIN_CALLS = 5;
 export const SOURCE_SHARE = 0.6;
 
-export const brier = (confidence: number, hit: boolean) => {
+/**
+ * How far a forecast was from what happened: 0 is perfect, 1 is sure and wrong.
+ * The full (halved) Brier score over every option, with whatever confidence is
+ * left spread evenly across the options not picked, as in `crowdForecast`. On
+ * yes/no that's the familiar (confidence − outcome)². With more options, grading
+ * only the picked one would score a wrong 40% better than a right 35%.
+ */
+export const brier = (confidence: number, hit: boolean, optionCount: number) => {
+  const k = Math.max(2, optionCount);
   const p = Math.min(99, Math.max(1, confidence)) / 100;
-  return (p - (hit ? 1 : 0)) ** 2;
+  const rest = (1 - p) / (k - 1);
+  return hit ? ((1 - p) ** 2 + (k - 1) * rest ** 2) / 2 : (p ** 2 + (1 - rest) ** 2 + (k - 2) * rest ** 2) / 2;
 };
 
 /** Below this many rated calls, rankings are labelled provisional. */
@@ -59,7 +70,7 @@ export type ForecasterStats = {
   losses: number;
   winRate: number;
   brier: number | null;
-  /** 1 − Brier/0.25: 0 = coin flip, 1 = perfect, negative = worse than guessing. */
+  /** 1 − Brier / a blind guess's Brier (0.25 on yes/no): 0 = guessing, 1 = perfect, negative = worse than guessing. */
   skill: number | null;
   netCents: number;
   stakedCents: number;
@@ -78,7 +89,8 @@ export function statsFor(userId: string, graded: Graded[]): ForecasterStats {
   const n = mine.length;
   const edges = mine.map((g) => g.edge).filter((e): e is number => e !== null);
   const wins = mine.filter((g) => g.hit).length;
-  const b = n ? mine.reduce((a, g) => a + brier(g.confidence, g.hit), 0) / n : null;
+  const b = n ? mine.reduce((a, g) => a + brier(g.confidence, g.hit, g.optionCount), 0) / n : null;
+  const guess = n ? mine.reduce((a, g) => a + brier(100 / g.optionCount, true, g.optionCount), 0) / n : 0;
   const money = all.filter((g) => g.money);
   const net = money.reduce((a, g) => a + g.netCents, 0);
   const staked = money.reduce((a, g) => a + g.stakedCents, 0);
@@ -113,7 +125,7 @@ export function statsFor(userId: string, graded: Graded[]): ForecasterStats {
     losses: n - wins,
     winRate: n ? wins / n : 0,
     brier: b,
-    skill: b === null ? null : 1 - b / 0.25,
+    skill: b === null ? null : 1 - b / guess,
     netCents: net,
     stakedCents: staked,
     roi: staked > 0 ? net / staked : null,

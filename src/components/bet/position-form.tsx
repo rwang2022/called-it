@@ -218,7 +218,7 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
           className="range"
           style={{ ["--fill" as string]: fill, ["--pct" as string]: `${((Math.max(minConf, confidence) - minConf) / (99 - minConf)) * 100}%` }}
         />
-        <ScoreStakes confidence={Math.max(minConf, confidence)} fill={fill} />
+        <ScoreStakes confidence={Math.max(minConf, confidence)} optionCount={bet.options.length} fill={fill} />
       </div>
 
       <div>
@@ -288,16 +288,18 @@ export function PositionForm({ bet }: { bet: PositionFormBet }) {
 /**
  * Live feedback while sliding: what this much confidence does to your score if
  * you're right vs wrong, in the same points the leaderboard uses, measured
- * against a coin-flip guess (the engine's Brier score, 0.25 for 50%). Real
+ * against a blind guess (50% on yes/no, 25% with four options). Real
  * scores compare you with everyone else on the bet; the shape is the same:
  * sure and right gains most, sure and wrong loses most.
  */
-function ScoreStakes({ confidence, fill }: { confidence: number; fill: string }) {
-  const right = Math.round((0.25 - brier(confidence, true)) * 100);
-  const wrong = Math.round((0.25 - brier(confidence, false)) * 100);
+function ScoreStakes({ confidence, optionCount, fill }: { confidence: number; optionCount: number; fill: string }) {
+  const k = Math.max(2, optionCount);
+  const guess = brier(100 / k, true, k);
+  const right = Math.round((guess - brier(confidence, true, k)) * 100);
+  const wrong = Math.round((guess - brier(confidence, false, k)) * 100);
   const span = 75; // biggest possible swing at 99%
   const fmt = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
-  const mood = confidence >= 90 ? "All in." : confidence >= 75 ? "Pretty sure." : confidence >= 60 ? "Leaning." : "Coin-flip territory.";
+  const mood = confidence >= 90 ? "All in." : confidence >= 75 ? "Pretty sure." : confidence >= 60 ? "Leaning." : k === 2 ? "Coin-flip territory." : "Just a hunch.";
   return (
     <div className="mt-1 space-y-1.5" aria-live="polite">
       <div className="grid grid-cols-2 gap-3 text-xs">

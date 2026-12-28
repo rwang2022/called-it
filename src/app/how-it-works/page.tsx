@@ -121,7 +121,7 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
         slider shows both before you lock in. Your <b>Score</b> is how you did compared with everyone else on the same bets, Claude
         included, so calling the obvious earns nothing: you score by seeing something the others didn&apos;t. Points only move between
         the people on a bet, so nobody can farm them. Until you have three calls that count, you&apos;re marked <b>just started</b>.
-        (For the curious: each pick is graded with the Brier score, the squared gap between your confidence and what happened.)
+        (For the curious: each pick is graded with the Brier score, the squared gap between your confidence and what happened. On multiple choice, whatever you leave over is spread evenly across the other options.)
       </>
     ),
   },
