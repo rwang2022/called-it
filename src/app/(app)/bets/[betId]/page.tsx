@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Ban, BadgeCheck, BellOff, CircleSlash, ExternalLink, Gavel, Lock, Scale, Sparkles, Swords, Trophy, UserRound } from "lucide-react";
 import { betOutlook, betScores } from "@/lib/data/stats";
 import { edgePoints, type ScoredPick } from "@/lib/engine/rating";
-import { computePayouts, wholePercents } from "@/lib/engine/payout";
+import { wholePercents } from "@/lib/engine/payout";
 import { RatingChecklist } from "@/components/bet/rating-checklist";
 import { requireUser } from "@/lib/auth/current";
 import { betDetail, memberGroupOf, type BetVM, type PositionVM } from "@/lib/data/bets";
@@ -605,36 +605,19 @@ function ChallengeMarket({ bet }: { bet: BetVM }) {
 function Positions({ bet }: { bet: BetVM }) {
   const people = bet.positions.filter((p) => !p.user.isBot);
   if (bet.kind === "challenge" || people.length === 0) return null;
-  // Before it settles: what each person wins if their side comes in, and loses if it doesn't
-  // (the same math settlement uses, so the per-person cap is already in).
-  const live = bet.stakeMode === "money" && bet.status !== "settled" && bet.status !== "cancelled";
-  const swings = live
-    ? (() => {
-        const m = new Map<string, { win: number; lose: number }>();
-        for (const o of bet.options) {
-          for (const r of computePayouts(bet.kind, bet.positions.map((q) => ({ ...q, userId: q.user.id })), { type: "option", optionId: o.id })) {
-            const cur = m.get(r.positionId) ?? { win: 0, lose: 0 };
-            if (r.netCents > 0) cur.win = Math.max(cur.win, r.netCents);
-            if (r.netCents < 0) cur.lose = Math.max(cur.lose, -r.netCents);
-            m.set(r.positionId, cur);
-          }
-        }
-        return m;
-      })()
-    : null;
   return (
     <section className="surface overflow-hidden">
       <h2 className="px-5 pt-5 text-lg font-semibold">Who&apos;s on what</h2>
       <ul className="mt-3 divide-y divide-edge/[0.06]">
         {people.map((p) => (
-          <PositionRow key={p.id} bet={bet} p={p} swing={swings?.get(p.id)} />
+          <PositionRow key={p.id} bet={bet} p={p} />
         ))}
       </ul>
     </section>
   );
 }
 
-function PositionRow({ bet, p, swing }: { bet: BetVM; p: PositionVM; swing?: { win: number; lose: number } }) {
+function PositionRow({ bet, p }: { bet: BetVM; p: PositionVM }) {
   const idx = bet.options.findIndex((o) => o.id === p.optionId);
   const c = optionColor(bet.kind, idx);
   return (
@@ -669,15 +652,6 @@ function PositionRow({ bet, p, swing }: { bet: BetVM; p: PositionVM; swing?: { w
       {bet.stakeMode === "money" && (
         <span className="shrink-0 pt-0.5 text-right">
           <span className="num block text-sm font-semibold">{money(p.amountCents)}</span>
-          {swing && (swing.win > 0 || swing.lose > 0) && (
-            <span className="num block text-[0.7rem] text-muted">
-              <span className="block">wins {money(swing.win)}</span>
-              <span className="block">
-                or loses {bet.kind === "multi" && "up to "}
-                {money(swing.lose)}
-              </span>
-            </span>
-          )}
         </span>
       )}
     </li>
