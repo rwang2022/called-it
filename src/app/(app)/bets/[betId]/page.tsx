@@ -670,8 +670,12 @@ function PositionRow({ bet, p, swing }: { bet: BetVM; p: PositionVM; swing?: { w
         <span className="shrink-0 pt-0.5 text-right">
           <span className="num block text-sm font-semibold">{money(p.amountCents)}</span>
           {swing && (swing.win > 0 || swing.lose > 0) && (
-            <span className="num block text-[0.7rem] text-faint" title={`Wins ${money(swing.win)} if right, loses ${money(swing.lose)} if wrong, with the stakes as they stand now`}>
-              +{money(swing.win)} / −{money(swing.lose)}
+            <span className="num block text-[0.7rem] text-muted">
+              <span className="block">wins {money(swing.win)}</span>
+              <span className="block">
+                or loses {bet.kind === "multi" && "up to "}
+                {money(swing.lose)}
+              </span>
             </span>
           )}
         </span>
