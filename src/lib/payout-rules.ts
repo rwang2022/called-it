@@ -66,3 +66,27 @@ export function payoutStory(kind: BetKind, others: Stake[], mine: { optionId: st
     },
   };
 }
+
+/**
+ * A finished bet's money in one sentence, from one person's side. Reads the
+ * settled amounts rather than recomputing them, so older bets stay accurate if
+ * the rules change. null when no money moved for them.
+ */
+export function settledStory(me: number, others: { name: string; netCents: number }[]) {
+  const payers = others.filter((o) => o.netCents < 0);
+  const winners = others.filter((o) => o.netCents > 0);
+  const names = (xs: { name: string }[]) => (xs.length <= 3 ? list(xs.map((x) => x.name)) : `${xs.length} people`);
+  if (me < 0) {
+    if (winners.length === 1) return `You pay ${winners[0].name} ${money(-me)}.`;
+    return `You pay ${money(-me)}, shared by ${names(winners)}.`;
+  }
+  if (me > 0) {
+    const paid = payers.reduce((a, p) => a - p.netCents, 0);
+    if (winners.length > 0) return `${names(payers)} ${payers.length === 1 ? "pays" : "pay"} ${money(paid)}, and your share is ${money(me)}.`;
+    if (payers.length === 1) return `${payers[0].name} pays you ${money(me)}.`;
+    return payers.every((p) => p.netCents === payers[0].netCents)
+      ? `${names(payers)} each pay you ${money(-payers[0].netCents)}.`
+      : `${names(payers)} pay you ${money(paid)} in total.`;
+  }
+  return null;
+}

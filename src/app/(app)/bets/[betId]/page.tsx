@@ -20,6 +20,7 @@ import { Countdown } from "@/components/ui/countdown";
 import { BinaryBar } from "@/components/bet/odds";
 import { optionColor } from "@/components/bet/palette";
 import { PositionForm } from "@/components/bet/position-form";
+import { settledStory } from "@/lib/payout-rules";
 import { MarketPick } from "@/components/bet/market-pick";
 import { BetBar } from "@/components/bet/bet-bar";
 import { SubjectSide } from "@/components/bet/subject-side";
@@ -240,7 +241,7 @@ export default async function BetPage({ params, searchParams }: Props) {
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="contents min-w-0 lg:block lg:space-y-6">
           <div className="order-1 empty:hidden lg:order-none">
-            <Outcome bet={bet} tally={tally} now={now} tz={tz} settlements={d.settlements} reviews={d.reviews} />
+            <Outcome bet={bet} viewerId={user.id} tally={tally} now={now} tz={tz} settlements={d.settlements} reviews={d.reviews} />
           </div>
           {scores && scores.rating.status !== "unrated" && (
             <div className="order-2 lg:order-none">
@@ -789,6 +790,7 @@ function outcomeLabel(bet: BetVM, o: NonNullable<BetVM["outcome"]>) {
 
 function Outcome({
   bet,
+  viewerId,
   tally,
   now,
   tz,
@@ -796,6 +798,7 @@ function Outcome({
   reviews,
 }: {
   bet: BetVM;
+  viewerId: string;
   tally: { reviewers: string[]; confirms: string[]; disputes: string[]; waitingOn: string[] };
   now: number;
   tz: string;
@@ -806,6 +809,20 @@ function Outcome({
     const byUser = new Map(settlements.map((s) => [s.userId, s]));
     const rows = bet.positions.filter((p) => !p.user.isBot);
     const moneyMoved = settlements.some((s) => s.netCents !== 0);
+    const story =
+      bet.stakeMode === "money"
+        ? settledStory(
+            byUser.get(viewerId)?.netCents ?? 0,
+            rows.filter((p) => p.user.id !== viewerId).map((p) => ({ name: firstName(p.user.name), netCents: byUser.get(p.user.id)?.netCents ?? 0 })),
+          )
+        : null;
+    // Why no money moved: a challenge tie, a winner nobody backed, or nobody to bet against.
+    const winner = bet.outcome.type === "option" ? bet.outcome.optionId : null;
+    const noMoney = !winner
+      ? "Nobody owes anybody, so no money changed hands."
+      : rows.some((p) => p.optionId === winner)
+        ? "Nobody was on the other side, so no money changed hands."
+        : `Nobody bet on ${bet.options.find((x) => x.id === winner)?.label ?? "the winner"}, so everyone keeps their money.`;
     return (
       <section className="surface relative overflow-hidden p-5 sm:p-6" style={{ borderColor: "color-mix(in oklab, var(--color-gold) 45%, transparent)" }}>
         <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gold" />
@@ -819,6 +836,7 @@ function Outcome({
           {bet.settledVia === "vote" ? "decided by vote" : bet.settledVia === "window" ? "no disputes" : "confirmed by everyone"}
           {bet.settledAt && <> · {formatDateTime(bet.settledAt, tz)}</>}
         </p>
+        {story && <p className="relative mt-4 text-[0.95rem] font-medium">{story}</p>}
         {rows.length > 0 && (
           <ul className="relative mt-5 grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2">
             {rows.map((p) => {
@@ -835,7 +853,7 @@ function Outcome({
                     {/* Per-person cap: the part of a losing stake nobody matched came back. */}
                     {bet.stakeMode === "money" && moneyMoved && s?.result === "loss" && s.stakedCents + s.netCents > 0 && (
                       <span className="block text-[0.7rem] text-muted">
-                        {money(s.stakedCents + s.netCents)} of {money(s.stakedCents)} refunded (unmatched)
+                        Other {money(s.stakedCents + s.netCents)} was safe
                       </span>
                     )}
                   </span>
@@ -845,7 +863,7 @@ function Outcome({
           </ul>
         )}
         {bet.stakeMode === "money" && !moneyMoved && bet.outcome.type !== "void" && (
-          <p className="relative mt-3 text-xs text-muted">Nobody was on the other side, so no money changed hands.</p>
+          <p className="relative mt-3 text-xs text-muted">{noMoney}</p>
         )}
       </section>
     );
