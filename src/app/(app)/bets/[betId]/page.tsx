@@ -405,7 +405,7 @@ function BetStub({ bet, now, viewerId, mine }: { bet: BetVM; now: number; viewer
   );
 }
 
-/** How each forecast scored against the room: Brier and edge, rated picks only. */
+/** How each forecast scored against the room (the engine's edge), rated picks only. */
 function ScoreReceipt({ bet, picks, viewerId }: { bet: BetVM; picks: ScoredPick[]; viewerId: string }) {
   const people = new Map(bet.positions.map((p) => [p.user.id, p.user]));
   const label = new Map(bet.options.map((o) => [o.id, o.label]));
@@ -418,10 +418,9 @@ function ScoreReceipt({ bet, picks, viewerId }: { bet: BetVM; picks: ScoredPick[
         <h2 className="text-lg font-semibold">{mine ? "Your score on this bet" : "How everyone scored"}</h2>
         {mine && <span className={`display num text-[2rem] leading-none ${(mine.edge ?? 0) >= 0 ? "text-yes" : "text-no"}`}>{edgePoints(mine.edge)}</span>}
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_2.75rem_2.75rem] gap-x-3 gap-y-2 text-sm">
+      <div className="grid grid-cols-[minmax(0,1fr)_3rem] gap-x-3 gap-y-2 text-sm">
         <span className="eyebrow">Forecast</span>
-        <span className="eyebrow text-right">Brier</span>
-        <span className="eyebrow text-right">Edge</span>
+        <span className="eyebrow text-right">Score</span>
         {shown.map((p) => {
           const u = people.get(p.userId)!;
           const me = p.userId === viewerId;
@@ -433,15 +432,16 @@ function ScoreReceipt({ bet, picks, viewerId }: { bet: BetVM; picks: ScoredPick[
                   {label.get(p.optionId ?? "") ?? "—"}, {p.confidence}% sure
                 </span>
               </span>
-              <span className="num text-right text-soft">{p.brier.toFixed(2)}</span>
               <span className={`num text-right ${(p.edge ?? 0) > 0.005 ? "text-yes" : (p.edge ?? 0) < -0.005 ? "text-no" : "text-soft"}`}>{edgePoints(p.edge)}</span>
             </div>
           );
         })}
       </div>
       <p className="hint mt-4">
-        Brier is how far a forecast&apos;s confidence was from what happened (0 is perfect). Edge is how much better it was than everyone
-        else&apos;s on this bet. Being right <i>and</i> sure is what scores.
+        How each pick did against everyone else&apos;s on this bet. Being right <i>and</i> sure is what scores.{" "}
+        <a href="/how-it-works#score" className="underline underline-offset-2 hover:text-fg">
+          How scoring works
+        </a>
       </p>
     </section>
   );
@@ -714,7 +714,7 @@ function ClaudeCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-semibold">Claude&apos;s pick</h2>
-            {raw.judgeMode === "claude" && <span className="chip text-claude">Also the oracle</span>}
+            {raw.judgeMode === "claude" && <span className="chip text-claude">Also the judge</span>}
           </div>
           {c.state === "thinking" && (
             <div className="mt-2 space-y-2">
@@ -1033,9 +1033,9 @@ function ActionPanel({
     const running = raw.claudeResolve === "running";
     const participant = bet.positions.some((p) => p.user.id === userId) || bet.creator.id === userId;
     blocks.push(
-      <section key="oracle" className="surface p-5">
+      <section key="claude-judge" className="surface p-5">
         <p className="mb-1 flex items-center gap-2 font-semibold">
-          <span className="inline-block size-5 shrink-0"><ClaudeGlyph /></span> Claude is the oracle
+          <span className="inline-block size-5 shrink-0"><ClaudeGlyph /></span> Claude is the judge
         </p>
         <p className="hint mb-4">
           {running

@@ -202,7 +202,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
                 label: categoryOf(c.category).label,
                 value: c.winRate,
                 n: c.n,
-                detail: `${c.n} ${c.n === 1 ? "call" : "calls"}${c.edge !== null ? ` · edge ${edgePoints(c.edge)}` : ""}`,
+                detail: `${c.n} ${c.n === 1 ? "call" : "calls"}${c.edge !== null ? ` · score ${edgePoints(c.edge)}` : ""}`,
               }))}
             />
           </section>

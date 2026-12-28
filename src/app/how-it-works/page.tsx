@@ -113,6 +113,7 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
     ),
   },
   {
+    id: "score",
     icon: <Target className="size-5" />,
     title: "Your score: being right, and how sure you were",
     body: (
@@ -201,7 +202,7 @@ export default function HowItWorks() {
           <p className="mt-3 text-[0.97rem] leading-relaxed text-muted">
             On bets about real-world events, Claude researches the web and locks in a sealed pick when the bet is posted — revealed only
             once betting closes, so nobody can copy it. It plays for bragging rights (never money) and shows up on the leaderboard, so
-            you can see who actually beats the machine. It can also act as the oracle: when the bet comes due it looks up the result,
+            you can see who actually beats the machine. It can also be the judge: when the bet comes due it looks up the result,
             cites its sources, and makes the call — which you can call wrong like any other.
           </p>
         </div>

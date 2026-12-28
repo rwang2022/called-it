@@ -5,7 +5,7 @@ Bets and predictions between friends, with honest track records, fair judging, a
 - **Any kind of bet:** yes/no, multiple choice, or head-to-head challenges ("you do X, I do Y, whoever can't pays"), with any number of people on each side.
 - **Fair by design:** neutral judges, a 24h review window, majority-vote disputes, no betting against yourself, and terms that can't change after posting.
 - **Scored like forecasters:** every pick carries a confidence. Leaderboards rank by edge: how much better your Brier score was than everyone else's on the same bets, so calling sure things or farming friends earns nothing. Only rated bets count (no solo bets, no self-judging that nobody could dispute). Also calibration curves, category breakdowns, head-to-heads, streaks, and judge reputations.
-- **Claude plays:** on public events Claude researches the web and locks in a sealed pick (revealed when betting closes). It can also act as the oracle and call the result, with sources.
+- **Claude plays:** on public events Claude researches the web and locks in a sealed pick (revealed when betting closes). It can also be the judge and call the result, with sources.
 - **Settle up:** money bets roll into a per-group ledger that computes the fewest payments needed. The receiver confirms every payment. No money ever moves through the app.
 - **Notifications:** Web Push tells people when something needs them (a call to confirm, a dispute vote, a challenge, a payment to confirm, a bet they judge coming due) and when their bets settle or Claude's pick is revealed.
 

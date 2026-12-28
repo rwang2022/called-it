@@ -120,7 +120,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             On public events Claude researches the web and locks in a sealed pick, revealed when betting
             closes. Beat it if you can.
           </Feature>
-          <Feature n={5} title="An oracle for public facts" claude>
+          <Feature n={5} title="A judge for public facts" claude>
             Stock closes, election results, final scores. Claude looks up the outcome and makes the call,
             with sources. You can still call it wrong.
           </Feature>
