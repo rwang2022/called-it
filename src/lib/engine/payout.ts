@@ -46,30 +46,19 @@ const stable = (ps: PayoutPosition[]) =>
   [...ps].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
 
 /**
- * The most any one loser pays a winner, as a multiple of the winner's stake: what
- * a fair bet at even odds across the sides would pay. 1× with two sides, 4× with
- * five. Without it, $1 against someone's $10 would win all $10.
- *
- * `sides` counts only options with money on them. Counting unused ones would let
- * anyone raise what a bet pays by padding it with options nobody picks.
+ * The per-person cap: each loser pays the winning side at most what that side
+ * staked. "Nobody pays you more than you risked", applied to each person you
+ * beat, so beating more people pays more but a tiny stake only wins a tiny
+ * amount. The same however many options a bet has: a multiple tied to the
+ * number of options would let a token bet on a spare one raise what others owe.
  */
-export const maxWinMultiple = (sides: number) => Math.max(1, sides - 1);
-
-/**
- * The per-person cap: each loser pays the winning side at most
- * `maxWinMultiple` × what that side staked. "Nobody pays you more than you
- * risked", applied to each person you beat, so beating more people pays more
- * but a tiny stake still only wins a tiny amount.
- */
-export const lossTo = (loserStake: number, winPool: number, sides: number) =>
-  Math.min(loserStake, winPool * maxWinMultiple(sides));
+export const lossTo = (loserStake: number, winPool: number) => Math.min(loserStake, winPool);
 
 /**
  * What a stake could really lose: its worst case across the other options, after
- * the per-person cap. $90 against a lone $10 on yes/no only has $10 at risk.
+ * the per-person cap. $90 against a lone $10 only has $10 at risk.
  */
-const atRisk = (stake: number, otherPools: number[], sides: number) =>
-  lossTo(stake, Math.max(0, ...otherPools), sides);
+const atRisk = (stake: number, otherPools: number[]) => lossTo(stake, Math.max(0, ...otherPools));
 
 /** Total staked on each option, skipping options with no money on them. */
 function poolsByOption(positions: { optionId: string | null; amountCents: number }[]) {
@@ -82,12 +71,11 @@ function poolsByOption(positions: { optionId: string | null; amountCents: number
  * Pari-mutuel settlement for yes/no and multiple-choice bets, and the
  * "whoever fails pays whoever succeeds" rule for challenges.
  *
- * Each loser pays the winning side at most `maxWinMultiple` × the winning side's
- * stake (`lossTo`) and keeps the rest; winners split what's paid in proportion
+ * Each loser pays the winning side at most what that side staked (`lossTo`) and
+ * keeps the rest; winners split what's paid in proportion
  * to what each could have lost (`atRisk`), not what they put down: otherwise an
  * oversized stake nobody can match takes most of its allies' winnings for free.
- * So no winner takes more than `maxWinMultiple` × what they had at risk from any
- * one person.
+ * So no winner takes more than they had at risk from any one person.
  *
  * Invariants (tested): nets sum to zero; nobody loses more than they staked;
  * nobody takes more than the cap from any one loser; zero-stake positions
@@ -141,10 +129,9 @@ export function computePayouts(
 
   // Each loser pays at most the cap against the winning side; the rest stays theirs.
   const otherPools = [...poolsByOption(losers).values()];
-  const sides = otherPools.length + 1;
-  const losses = new Map(losers.map((p) => [p.id, lossTo(p.amountCents, winPool, sides)]));
+  const losses = new Map(losers.map((p) => [p.id, lossTo(p.amountCents, winPool)]));
   const paid = [...losses.values()].reduce((a, b) => a + b, 0);
-  const won = distribute(paid, winners.map((p) => atRisk(p.amountCents, otherPools, sides)));
+  const won = distribute(paid, winners.map((p) => atRisk(p.amountCents, otherPools)));
   const winnings = new Map(winners.map((p, i) => [p.id, won[i]]));
   return ps.map((p) =>
     p.optionId === outcome.optionId
@@ -165,9 +152,9 @@ export function poolStats(
     const pool = backers.reduce((a, p) => a + p.amountCents, 0);
     const paid = positions
       .filter((p) => p.optionId !== null && p.optionId !== o.id)
-      .reduce((a, p) => a + lossTo(p.amountCents, pool, pools.size), 0);
+      .reduce((a, p) => a + lossTo(p.amountCents, pool), 0);
     const otherPools = [...pools].filter(([id]) => id !== o.id).map(([, v]) => v);
-    const risked = backers.reduce((a, p) => a + atRisk(p.amountCents, otherPools, pools.size), 0);
+    const risked = backers.reduce((a, p) => a + atRisk(p.amountCents, otherPools), 0);
     return {
       optionId: o.id,
       pool,

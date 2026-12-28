@@ -6,7 +6,7 @@ import { useEffect, useMemo, useOptimistic, useRef, useState } from "react";
 import { Check, Lock, LogOut } from "lucide-react";
 import { takePosition, withdrawPosition } from "@/lib/actions/bets";
 import { money, parseDollars, signedMoney } from "@/lib/format";
-import { MORE_SIDES, PAYOUT_RULES, payoutStory, type Stake } from "@/lib/payout-rules";
+import { PAYOUT_RULES, payoutStory, type Stake } from "@/lib/payout-rules";
 import { useAction } from "../ui/use-action";
 import { useShake } from "../ui/use-shake";
 import { ConfirmButton } from "../ui/confirm-button";
@@ -378,11 +378,6 @@ function WhoGetsWhat({
             </li>
           ))}
         </ol>
-        {kind === "multi" && (
-          <p className="mt-2 text-xs leading-snug text-muted">
-            <b className="font-semibold text-soft">More than two sides?</b> {MORE_SIDES}
-          </p>
-        )}
         <a href="/how-it-works#payouts" className="mt-2.5 inline-block text-xs text-muted underline underline-offset-2 hover:text-fg">
           See examples
         </a>

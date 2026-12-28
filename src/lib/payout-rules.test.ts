@@ -29,7 +29,7 @@ describe("payoutStory — who gets what", () => {
   it("several other sides: shows the most you could lose", () => {
     const r = payoutStory("multi", [s("Jo", "b", 5), s("Sam", "c", 2)], me(20, "a"))!;
     expect(r.win.net).toBe(700);
-    expect(r.lose).toEqual({ net: -1000, upTo: true, text: "You pay whoever picked the winner. If nobody did, nobody pays. Your other $10 is safe." });
+    expect(r.lose).toEqual({ net: -500, upTo: true, text: "You pay whoever picked the winner. If nobody did, nobody pays. Your other $15 is safe." });
   });
   it("the rules page's examples are what the engine pays", () => {
     expect(payoutStory("binary", [s("F", "n", 10)], me(50))!.lose.net).toBe(-1000);

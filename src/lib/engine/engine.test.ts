@@ -100,11 +100,21 @@ describe("computePayouts — pari-mutuel", () => {
     expect(computePayouts("multi", withClaude, { type: "option", optionId: "x" }).map((r) => r.netCents + 0)).toEqual([1000, -1000, 0]);
     expect(poolStats(["x", "y", "z", "v", "w"].map((id) => ({ id })), two)[0].multiplier).toBe(2);
   });
-  it("multiple choice: an underdog can win up to (sides − 1)× their stake from each loser", () => {
+  it("a token bet on a spare option doesn't change what anyone else owes", () => {
+    const net = (ps: PayoutPosition[]) => Object.fromEntries(computePayouts("multi", ps, { type: "option", optionId: "a" }).map((r) => [r.userId, r.netCents]));
+    const two = [pos("1", "you", "a", 1000), pos("2", "priya", "b", 5000)];
+    expect(net(two)).toEqual({ you: 1000, priya: -1000 });
+    expect(net([...two, pos("3", "buddy", "c", 50)])).toEqual({ you: 1050, priya: -1000, buddy: -50 });
+  });
+  it("multiple choice at equal stakes: the winner collects from everyone they beat", () => {
+    const ps = ["x", "y", "z"].map((o) => pos(o, `u${o}`, o, 1000));
+    expect(computePayouts("multi", ps, { type: "option", optionId: "x" }).map((r) => r.netCents)).toEqual([2000, -1000, -1000]);
+  });
+  it("multiple choice: an underdog wins up to their stake from each loser", () => {
     const ps = [pos("a", "dog", "x", 100), pos("b", "u2", "y", 1000), pos("c", "u3", "z", 1000), pos("d", "u4", "w", 1000), pos("e", "u5", "v", 1000)];
     const r = computePayouts("multi", ps, { type: "option", optionId: "x" });
-    // Each of the four losers pays at most 4× the dog's $1.
-    expect(r.find((x) => x.userId === "dog")!.netCents).toBe(1600);
+    // Each of the four losers pays at most the dog's $1.
+    expect(r.find((x) => x.userId === "dog")!.netCents).toBe(400);
     expect(sum(r)).toBe(0);
     for (const x of r) expect(x.netCents).toBeGreaterThanOrEqual(-x.stakedCents);
   });

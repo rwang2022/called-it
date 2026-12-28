@@ -3,7 +3,7 @@ import { BadgeCheck, Ban, Gavel, Lock, Scale, Swords, Target, Vote, Wallet } fro
 import { Logo } from "@/components/ui/logo";
 import { ClaudeGlyph } from "@/components/ui/avatar";
 import { APP_NAME } from "@/lib/brand";
-import { MORE_SIDES, PAYOUT_RULES } from "@/lib/payout-rules";
+import { PAYOUT_RULES } from "@/lib/payout-rules";
 
 export const metadata = { title: "How it works", description: `The rules of ${APP_NAME}: payouts, judging, wrong calls and scoring.` };
 
@@ -51,7 +51,7 @@ const RULES: { icon: React.ReactNode; title: string; body: React.ReactNode; id?:
           ))}
         </ol>
         <p className="mt-6 text-[0.97rem] leading-relaxed text-muted [&_b]:font-semibold [&_b]:text-fg">
-          <b>More than two sides?</b> {MORE_SIDES} <b>Nobody on the other side, or nobody right?</b> Everyone keeps their money.
+          <b>Multiple choice?</b> Same three rules: you collect from everyone who picked something else. <b>Nobody on the other side, or nobody right?</b> Everyone keeps their money.
         </p>
       </>
     ),

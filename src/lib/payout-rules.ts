@@ -9,9 +9,6 @@ export const PAYOUT_RULES = [
   { rule: "People on your side share the winnings.", more: "The more you could have lost, the bigger your share." },
 ] as const;
 
-/** How rule 2 stretches on multiple choice (`maxWinMultiple` in engine/payout.ts). */
-export const MORE_SIDES = "Being right is harder, so each person you beat pays up to 2× what you risked with three sides, 3× with four. Only options someone bet on count.";
-
 export type Stake = { name: string; optionId: string; amountCents: number };
 
 const list = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);

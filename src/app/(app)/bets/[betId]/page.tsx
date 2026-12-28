@@ -614,7 +614,7 @@ function Positions({ bet }: { bet: BetVM }) {
   const people = bet.positions.filter((p) => !p.user.isBot);
   if (bet.kind === "challenge" || people.length === 0) return null;
   // Before it settles: what each person wins if their side comes in, and loses if it doesn't
-  // (the same math settlement uses, so the fair-odds cap is already in).
+  // (the same math settlement uses, so the per-person cap is already in).
   const live = bet.stakeMode === "money" && bet.status !== "settled" && bet.status !== "cancelled";
   const swings = live
     ? (() => {
@@ -832,7 +832,7 @@ function Outcome({
                     <span className={`num block text-sm font-semibold ${tone}`}>
                       {bet.stakeMode === "money" && moneyMoved ? signedMoney(s?.netCents ?? 0) : s?.result === "win" ? "Won" : s?.result === "loss" ? "Lost" : "Even"}
                     </span>
-                    {/* Fair-odds cap: the part of a losing stake nobody matched came back. */}
+                    {/* Per-person cap: the part of a losing stake nobody matched came back. */}
                     {bet.stakeMode === "money" && moneyMoved && s?.result === "loss" && s.stakedCents + s.netCents > 0 && (
                       <span className="block text-[0.7rem] text-muted">
                         {money(s.stakedCents + s.netCents)} of {money(s.stakedCents)} refunded (unmatched)
