@@ -140,28 +140,20 @@ export function computePayouts(
   );
 }
 
-/** Pool size per option and what $1 on each option would return if it wins. */
+/** Pool size, backers and share of the money per option. */
 export function poolStats(
   options: { id: string }[],
   positions: { optionId: string | null; amountCents: number }[],
 ) {
   const total = positions.reduce((a, p) => a + p.amountCents, 0);
-  const pools = poolsByOption(positions);
   return options.map((o) => {
     const backers = positions.filter((p) => p.optionId === o.id);
     const pool = backers.reduce((a, p) => a + p.amountCents, 0);
-    const paid = positions
-      .filter((p) => p.optionId !== null && p.optionId !== o.id)
-      .reduce((a, p) => a + lossTo(p.amountCents, pool), 0);
-    const otherPools = [...pools].filter(([id]) => id !== o.id).map(([, v]) => v);
-    const risked = backers.reduce((a, p) => a + atRisk(p.amountCents, otherPools), 0);
     return {
       optionId: o.id,
       pool,
       count: backers.length,
       share: total > 0 ? pool / total : backers.length / Math.max(1, positions.length),
-      /** Gross return per $1 at risk (includes that $1, after the per-person cap). null when nobody is on it yet. */
-      multiplier: pool > 0 ? 1 + (risked > 0 ? paid / risked : 0) : null,
     };
   });
 }

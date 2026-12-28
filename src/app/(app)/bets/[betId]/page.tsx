@@ -471,8 +471,6 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
   if (bet.kind === "challenge") return <ChallengeMarket bet={bet} />;
   const total = bet.options.reduce((a, o) => a + o.count, 0);
   const money_ = bet.stakeMode === "money";
-  // Payout odds only mean something while people can still get in.
-  const odds = money_ && bet.phase === "open";
   return (
     <section className="surface p-5 sm:p-6">
       <div className="mb-5 flex items-baseline justify-between gap-3">
@@ -537,7 +535,6 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
               {money_ && (
                 <div className="w-[4.5rem] shrink-0 text-right">
                   <p className="num font-semibold">{money(o.pool)}</p>
-                  {odds && <p className="num text-xs text-muted">{o.multiplier ? `${o.multiplier.toFixed(2)}×` : "—"}</p>}
                 </div>
               )}
               {pickable && <MarketPick optionId={o.id} label={o.label} mine={mine} />}
@@ -545,14 +542,6 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
           );
         })}
       </div>
-      {odds && (
-        <p className="hint mt-4">
-          The × is what each $1 at risk on that side would pay back right now.{" "}
-          <a href="/how-it-works#payouts" className="underline underline-offset-2 hover:text-fg">
-            How payouts work
-          </a>
-        </p>
-      )}
     </section>
   );
 }

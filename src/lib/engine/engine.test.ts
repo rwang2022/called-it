@@ -98,7 +98,6 @@ describe("computePayouts — pari-mutuel", () => {
     // A pick with no money on it (Claude's) isn't a side either.
     const withClaude = [...two, pos("c", "claude", "z", 0)];
     expect(computePayouts("multi", withClaude, { type: "option", optionId: "x" }).map((r) => r.netCents + 0)).toEqual([1000, -1000, 0]);
-    expect(poolStats(["x", "y", "z", "v", "w"].map((id) => ({ id })), two)[0].multiplier).toBe(2);
   });
   it("a token bet on a spare option doesn't change what anyone else owes", () => {
     const net = (ps: PayoutPosition[]) => Object.fromEntries(computePayouts("multi", ps, { type: "option", optionId: "a" }).map((r) => [r.userId, r.netCents]));
@@ -213,7 +212,7 @@ describe("computePayouts — challenges", () => {
 });
 
 describe("pool stats & crowd", () => {
-  it("computes shares and multipliers", () => {
+  it("computes each side's pool, backers and share", () => {
     const s = poolStats(
       [{ id: "yes" }, { id: "no" }],
       [
@@ -221,10 +220,8 @@ describe("pool stats & crowd", () => {
         { optionId: "no", amountCents: 3000 },
       ],
     );
-    // Yes/no caps the payout at even money: $1 returns at most $2.
-    expect(s[0]).toMatchObject({ share: 0.25, multiplier: 2 });
-    // Only $10 of the $30 is matched, so each dollar really at risk doubles too.
-    expect(s[1].multiplier).toBeCloseTo(2);
+    expect(s[0]).toMatchObject({ pool: 1000, count: 1, share: 0.25 });
+    expect(s[1]).toMatchObject({ pool: 3000, count: 1, share: 0.75 });
   });
   it("crowd forecast averages beliefs", () => {
     const c = crowdForecast(
