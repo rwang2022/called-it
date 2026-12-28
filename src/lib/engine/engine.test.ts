@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computePayouts, crowdForecast, distribute, poolStats, type PayoutPosition } from "./payout";
+import { computePayouts, crowdForecast, distribute, poolStats, wholePercents, type PayoutPosition } from "./payout";
 import { computeBalances, simplifyDebts } from "./ledger";
 import { brier, rankBy, statsFor, type Graded } from "./scoring";
 import { onProbation, rateBet, scoreBet, type RatingInput } from "./rating";
@@ -41,6 +41,12 @@ describe("distribute", () => {
     expect(distribute(1, [1, 1])).toEqual([1, 0]);
     expect(distribute(0, [5, 5])).toEqual([0, 0]);
     expect(distribute(10, [0, 0])).toEqual([0, 0]);
+  });
+  it("whole percents add up to 100", () => {
+    expect(wholePercents([0.475, 0.525])).toEqual([48, 52]);
+    expect(wholePercents([0.625, 0.375])).toEqual([63, 37]);
+    expect(wholePercents([1 / 3, 1 / 3, 1 / 3])).toEqual([34, 33, 33]);
+    expect(wholePercents([0, 0])).toEqual([0, 0]);
   });
   it("never gives leftover cents to zero weights", () => {
     expect(distribute(7, [0, 1, 1])).toEqual([0, 4, 3]);

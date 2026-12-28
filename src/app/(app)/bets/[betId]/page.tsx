@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Ban, BadgeCheck, BellOff, CircleSlash, ExternalLink, Gavel, Lock, Scale, Sparkles, Swords, Trophy, UserRound } from "lucide-react";
 import { betOutlook, betScores } from "@/lib/data/stats";
 import { edgePoints, type ScoredPick } from "@/lib/engine/rating";
-import { computePayouts } from "@/lib/engine/payout";
+import { computePayouts, wholePercents } from "@/lib/engine/payout";
 import { RatingChecklist } from "@/components/bet/rating-checklist";
 import { requireUser } from "@/lib/auth/current";
 import { betDetail, memberGroupOf, type BetVM, type PositionVM } from "@/lib/data/bets";
@@ -11,7 +11,7 @@ import { canPropose, canReview, canTakePosition, claudeFallbackOpen, phaseOf } f
 import { housekeeping } from "@/lib/server/housekeeping";
 import { claudeEnabled } from "@/lib/claude/agent";
 import { viewerTimeZone } from "@/lib/tz";
-import { firstName, formatDateTime, money, pct, relativeTime, signedMoney } from "@/lib/format";
+import { firstName, formatDateTime, money, relativeTime, signedMoney } from "@/lib/format";
 import { canDeleteComment } from "@/lib/comments";
 import { Avatar } from "@/components/ui/avatar";
 import { ClaudeGlyph } from "@/components/ui/avatar";
@@ -471,6 +471,7 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
   if (bet.kind === "challenge") return <ChallengeMarket bet={bet} />;
   const total = bet.options.reduce((a, o) => a + o.count, 0);
   const money_ = bet.stakeMode === "money";
+  const crowd = wholePercents(bet.options.map((o) => o.crowd ?? 0));
   return (
     <section className="surface p-5 sm:p-6">
       <div className="mb-5 flex items-baseline justify-between gap-3">
@@ -489,6 +490,7 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
       </div>
       {bet.kind === "binary" && (
         <div className="mb-6">
+          {total > 0 && <p className="mb-1.5 text-xs text-muted">{money_ ? "Share of the money" : "Share of the picks"}</p>}
           <BinaryBar bet={bet} size="lg" />
         </div>
       )}
@@ -516,7 +518,7 @@ function Market({ bet, canPick = false, viewerIsSubject = false }: { bet: BetVM;
                 </p>
                 <p className="text-xs text-muted">
                   {o.count} {o.count === 1 ? "backer" : "backers"}
-                  {o.crowd !== null && <> · crowd says <span className="num text-soft">{pct(o.crowd)}</span></>}
+                  {o.crowd !== null && <> · crowd says <span className="num text-soft">{crowd[i]}%</span> likely</>}
                 </p>
                 {pickable && (
                   <p

@@ -42,6 +42,9 @@ export function distribute(total: number, weights: number[]): number[] {
   return floors;
 }
 
+/** Shares as whole percents that add up to exactly 100 (rounding each alone can give 101). */
+export const wholePercents = (shares: number[]) => distribute(100, shares);
+
 const stable = (ps: PayoutPosition[]) =>
   [...ps].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
 

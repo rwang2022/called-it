@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type { BetVM } from "@/lib/data/bets";
-import { money, pct } from "@/lib/format";
+import { wholePercents } from "@/lib/engine/payout";
+import { money } from "@/lib/format";
 import { optionColor } from "./palette";
 
 const winnerId = (b: BetVM) => (b.status === "settled" && b.outcome?.type === "option" ? b.outcome.optionId : null);
@@ -10,6 +11,7 @@ export function BinaryBar({ bet, size = "md" }: { bet: BetVM; size?: "md" | "lg"
   const [yes, no] = bet.options;
   const hasAny = yes.count + no.count > 0;
   const y = hasAny ? yes.share : 0.5;
+  const [yesPct, noPct] = wholePercents([yes.share, no.share]);
   const win = winnerId(bet);
   const h = size === "lg" ? "h-3" : "h-2";
   return (
@@ -17,10 +19,10 @@ export function BinaryBar({ bet, size = "md" }: { bet: BetVM; size?: "md" | "lg"
       <div className="mb-1.5 flex items-baseline justify-between text-sm">
         <span className="flex items-center gap-1.5 font-semibold" style={{ color: optionColor("binary", 0) }}>
           {win === yes.id && <Check className="size-4" strokeWidth={3} />}
-          {yes.label} <span className="num font-medium opacity-80">{hasAny ? pct(yes.share) : "—"}</span>
+          {yes.label} <span className="num font-medium opacity-80">{hasAny ? `${yesPct}%` : "—"}</span>
         </span>
         <span className="flex items-center gap-1.5 font-semibold" style={{ color: optionColor("binary", 1) }}>
-          <span className="num font-medium opacity-80">{hasAny ? pct(no.share) : "—"}</span> {no.label}
+          <span className="num font-medium opacity-80">{hasAny ? `${noPct}%` : "—"}</span> {no.label}
           {win === no.id && <Check className="size-4" strokeWidth={3} />}
         </span>
       </div>
@@ -54,8 +56,9 @@ export function BinaryBar({ bet, size = "md" }: { bet: BetVM; size?: "md" | "lg"
 /** Ranked mini-bars for multiple-choice bets. */
 export function MultiBars({ bet, limit = 3 }: { bet: BetVM; limit?: number }) {
   const win = winnerId(bet);
+  const pcts = wholePercents(bet.options.map((o) => o.share));
   const ranked = bet.options
-    .map((o, i) => ({ ...o, color: optionColor("multi", i) }))
+    .map((o, i) => ({ ...o, pct: pcts[i], color: optionColor("multi", i) }))
     .sort((a, b) => (win ? Number(b.id === win) - Number(a.id === win) : 0) || b.share - a.share);
   const shown = ranked.slice(0, limit);
   const any = bet.options.some((o) => o.count > 0);
@@ -69,7 +72,7 @@ export function MultiBars({ bet, limit = 3 }: { bet: BetVM; limit?: number }) {
               <span className="truncate">{o.label}</span>
               {win === o.id && <Check className="size-4 shrink-0 text-yes" strokeWidth={3} />}
             </span>
-            <span className="num shrink-0 text-xs text-muted">{any ? pct(o.share) : "—"}</span>
+            <span className="num shrink-0 text-xs text-muted">{any ? `${o.pct}%` : "—"}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-edge/[0.06]">
             <div className="h-full origin-left animate-grow rounded-full" style={{ width: `${any ? Math.max(2, o.share * 100) : 0}%`, background: o.color }} />
